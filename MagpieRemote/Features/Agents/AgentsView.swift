@@ -15,6 +15,7 @@ struct AgentsView: View {
     @State private var renamingProfile: String?
     @State private var renameProfileText = ""
     @State private var showingAgentOrder = false
+    @State private var showingCLIManager = false
     @State private var showingServers = false
     @State private var navPath = NavigationPath()
     @State private var didPushInitialAgent = false
@@ -35,6 +36,27 @@ struct AgentsView: View {
                         .foregroundStyle(MagpieTheme.red)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .magpieCard()
+                    }
+
+                    // MARK: - CLI 落后更新提示条
+                    if let behind = app.state?.cliBehind, !behind.isEmpty {
+                        Button {
+                            showingCLIManager = true
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "arrow.down.circle.fill")
+                                    .foregroundStyle(MagpieTheme.amber)
+                                Text(String(localized: "检测到 CLI 版本（\(behind)）落后于服务端"))
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(MagpieTheme.textPrimary)
+                                Spacer()
+                                Text(String(localized: "查看升级"))
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(MagpieTheme.accent)
+                            }
+                            .magpieCard(padding: 12)
+                        }
+                        .buttonStyle(.plain)
                     }
 
                     // MARK: - Profiles 快照方案横滑栏（对齐原版）
@@ -112,6 +134,7 @@ struct AgentsView: View {
                 await app.refresh()
                 if let client = app.client {
                     await viewModel.loadPanels(client: client)
+                    await viewModel.loadDrifts(client: client)
                 }
             }
             .task {
@@ -156,6 +179,19 @@ struct AgentsView: View {
                             Label(String(localized: "重新扫描 Agent"), systemImage: "arrow.triangle.2.circlepath")
                         }
                         .disabled(isRescanning)
+                        Button {
+                            showingCLIManager = true
+                        } label: {
+                            Label(String(localized: "CLI 版本与安装…"), systemImage: "terminal.fill")
+                        }
+                        Button {
+                            if let client = app.client {
+                                Task { await viewModel.loadDrifts(client: client) }
+                            }
+                        } label: {
+                            Label(String(localized: "立即检查配置漂移"), systemImage: "stethoscope")
+                        }
+                        Divider()
                         Button {
                             showingAgentOrder = true
                         } label: {
@@ -208,6 +244,9 @@ struct AgentsView: View {
                 ) { order in
                     await arrangeAgents(order)
                 }
+            }
+            .sheet(isPresented: $showingCLIManager) {
+                AgentCLIManagerSheet(viewModel: viewModel)
             }
             .sheet(isPresented: $showingServers) {
                 ServerSwitcherSheet()

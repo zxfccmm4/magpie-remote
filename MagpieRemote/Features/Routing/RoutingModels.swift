@@ -380,6 +380,12 @@ struct GatewayWeighedDTO: Codable, Sendable, Identifiable, Hashable {
         return Int((used * 100).rounded())
     }
 
+    /// 从 `rest` 对象提取冷却键（供 `POST /api/gateway/unrest` 解除冷却）。
+    var restKey: String? {
+        if let k = rest?.string("key"), !k.isEmpty { return k }
+        return nil
+    }
+
     var isResting: Bool {
         guard let rest else { return false }
         switch rest {
@@ -397,6 +403,7 @@ struct GatewayWeighedDTO: Codable, Sendable, Identifiable, Hashable {
             default: return why
             }
         }
+        if case .bool(true) = rest { return String(localized: "冷却中") }
         return nil
     }
 
@@ -824,6 +831,32 @@ final class RoutingViewModel {
             query.append(URLQueryItem(name: "day", value: day))
         }
         return try await client.send(.get("/api/context/reply", query: query), as: PromptReplyDTO.self, timeout: 60)
+    }
+
+    /// 解除网关上某个账号/密钥的冷却状态（`POST /api/gateway/unrest`）。
+    func unrest(client: MagpieAPIClient, key: String) async -> Bool {
+        guard !key.isEmpty else { return false }
+        struct Body: Encodable { let key: String }
+        struct Res: Decodable { let lifted: Bool? }
+        do {
+            let res: Res = try await client.send(
+                .post("/api/gateway/unrest", body: Body(key: key)),
+                as: Res.self
+            )
+            MagpieHaptics.success()
+            return res.lifted ?? true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
+    /// 获取长等待挂起请求的诊断报告（`GET /api/gateway/held/{name}`）。
+    func fetchHeldReport(client: MagpieAPIClient, name: String) async -> String? {
+        struct Res: Decodable { let text: String? }
+        let encoded = name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? name
+        let res = try? await client.send(.get("/api/gateway/held/\(encoded)"), as: Res.self)
+        return res?.text
     }
 
     /// `POST /api/gateway/session-titles` 批量查询会话标题。

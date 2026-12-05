@@ -1106,6 +1106,25 @@ struct RoutingRouteDetailSheet: View {
                                     .font(.caption2)
                                     .foregroundStyle(MagpieTheme.textMuted)
                             }
+
+                            if let restReason = cand.restReason {
+                                HStack(spacing: 6) {
+                                    MagpieStatusChip(text: restReason, color: MagpieTheme.amber, icon: "pause.circle")
+                                    if let restKey = cand.restKey, let client = app.client {
+                                        Button {
+                                            Task {
+                                                _ = await helperVM.unrest(client: client, key: restKey)
+                                            }
+                                        } label: {
+                                            Text(String(localized: "立即重试"))
+                                                .font(.caption2.weight(.semibold))
+                                        }
+                                        .buttonStyle(.bordered)
+                                        .controlSize(.mini)
+                                    }
+                                }
+                                .padding(.top, 2)
+                            }
                         }
 
                         Spacer()

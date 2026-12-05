@@ -14,6 +14,11 @@ final class AgentsViewModel {
     var modelSpeeds: [String: ModelSpeedDTO] = [:]
     var modelLoads = ModelLoadsSnapshot()
     var isLoadingPanels = false
+    var clis: [String: AgentCLIDTO] = [:]
+    var clisPending = false
+    var isLoadingCLIs = false
+    var installs: [AgentInstallDTO] = []
+    var drifts: [String: AgentDriftDetailDTO] = [:]
 
     /// 为某 Agent 的某字段选值（核心「选模型」动作），成功后应用返回的最新 state。
     func pick(
@@ -207,6 +212,146 @@ final class AgentsViewModel {
             )
             await app.refresh()
             MagpieHaptics.light()
+            return true
+        } catch {
+            saveError = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
+    // MARK: - 上游 Agent CLI / 安装 / 漂移 / 预览 / 仅本机
+
+    func loadCLIs(client: MagpieAPIClient) async {
+        isLoadingCLIs = true
+        defer { isLoadingCLIs = false }
+        do {
+            let res: AgentCLIsResponseDTO = try await client.send(
+                .get("/api/agents/cli"),
+                as: AgentCLIsResponseDTO.self,
+                timeout: 20
+            )
+            clis = res.agents
+            clisPending = res.pending
+        } catch {
+            saveError = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    func updateCLI(client: MagpieAPIClient, id: String) async -> AgentCLIDTO? {
+        saveError = nil
+        do {
+            let updated: AgentCLIDTO = try await client.send(
+                .post("/api/agents/cli/\(id)"),
+                as: AgentCLIDTO.self,
+                timeout: 180
+            )
+            clis[id] = updated
+            return updated
+        } catch {
+            saveError = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return nil
+        }
+    }
+
+    func loadInstalls(client: MagpieAPIClient) async {
+        if let list = try? await client.send(.get("/api/agents/install"), as: [AgentInstallDTO].self, timeout: 15) {
+            installs = list
+        }
+    }
+
+    func loadDrifts(client: MagpieAPIClient) async {
+        if let map = try? await client.send(.get("/api/drift"), as: [String: AgentDriftDetailDTO].self, timeout: 15) {
+            drifts = map
+        }
+    }
+
+    func fetchDisconnectPreview(client: MagpieAPIClient, id: String) async -> AgentDisconnectPreviewDTO {
+        do {
+            return try await client.send(
+                .get("/api/agents/preview/\(id)"),
+                as: AgentDisconnectPreviewDTO.self,
+                timeout: 30
+            )
+        } catch {
+            return AgentDisconnectPreviewDTO(
+                changes: [],
+                error: (error as? APIError)?.errorDescription ?? error.localizedDescription
+            )
+        }
+    }
+
+    /// 将指定 Agent 的选型锁定在本机，不参与云同步（`POST /api/agents/here`）。
+    func setAgentHere(client: MagpieAPIClient, app: AppModel, agentID: String, on: Bool) async -> Bool {
+        isSaving = true
+        saveError = nil
+        defer { isSaving = false }
+        do {
+            struct Body: Encodable {
+                let Agent: String
+                let On: Bool
+            }
+            let updated: SettingsDTO = try await client.send(
+                .post("/api/agents/here", body: Body(Agent: agentID, On: on)),
+                as: SettingsDTO.self
+            )
+            app.syncSettings(updated)
+            MagpieHaptics.light()
+            return true
+        } catch {
+            saveError = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
+    /// 显式离线写入原生 Agent 的待生效模型设置（`POST /api/agents/stage/{id}`）。
+    func stageModel(
+        client: MagpieAPIClient,
+        app: AppModel,
+        agentID: String,
+        field: String,
+        value: String
+    ) async -> Bool {
+        isSaving = true
+        saveError = nil
+        defer { isSaving = false }
+        do {
+            struct Body: Encodable {
+                let Field: String
+                let Value: String
+            }
+            let newState: StateDTO = try await client.send(
+                .post("/api/agents/stage/\(agentID)", body: Body(Field: field, Value: value)),
+                as: StateDTO.self
+            )
+            app.apply(newState)
+            return true
+        } catch {
+            saveError = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
+    /// 切换或遗忘 Agent 桌面端自带登录账号（`POST /api/agents/signin/{id}`）。
+    func appSignIn(
+        client: MagpieAPIClient,
+        app: AppModel,
+        agentID: String,
+        action: String,
+        uid: String
+    ) async -> Bool {
+        isSaving = true
+        saveError = nil
+        defer { isSaving = false }
+        do {
+            struct Body: Encodable {
+                let Action: String
+                let UID: String
+            }
+            let newState: StateDTO = try await client.send(
+                .post("/api/agents/signin/\(agentID)", body: Body(Action: action, UID: uid)),
+                as: StateDTO.self
+            )
+            app.apply(newState)
             return true
         } catch {
             saveError = (error as? APIError)?.errorDescription ?? error.localizedDescription

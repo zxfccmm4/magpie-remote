@@ -16,6 +16,10 @@ struct GroupDetailView: View {
 
     @State private var trackedGroupID: String?
     @State private var showingEdit = false
+    @State private var showingSmartEdit = false
+    @State private var showingReplay = false
+    @State private var showingHistory = false
+    @State private var showingProof = false
     @State private var showingReorder = false
     @State private var showingShare = false
     @State private var showingDelete = false
@@ -80,6 +84,26 @@ struct GroupDetailView: View {
                         showingEdit = true
                     } label: {
                         Label(String(localized: "编辑组…"), systemImage: "pencil")
+                    }
+                    Button {
+                        showingSmartEdit = true
+                    } label: {
+                        Label(String(localized: "AI 智能编辑…"), systemImage: "wand.and.stars")
+                    }
+                    Button {
+                        showingReplay = true
+                    } label: {
+                        Label(String(localized: "在近期请求上试跑…"), systemImage: "play.circle")
+                    }
+                    Button {
+                        showingHistory = true
+                    } label: {
+                        Label(String(localized: "版本历史…"), systemImage: "clock.arrow.circlepath")
+                    }
+                    Button {
+                        showingProof = true
+                    } label: {
+                        Label(String(localized: "节省明细分账…"), systemImage: "doc.text.magnifyingglass")
                     }
                     if (group?.memberCount ?? 0) >= 2 {
                         Button {
@@ -164,6 +188,30 @@ struct GroupDetailView: View {
             if let group {
                 GroupShareSheetInline(group: group)
                     .environment(activeVM)
+            }
+        }
+        .sheet(isPresented: $showingSmartEdit) {
+            if let group {
+                GroupSmartDraftSheet(editing: group, viewModel: activeVM)
+            }
+        }
+        .sheet(isPresented: $showingReplay) {
+            if let group {
+                GroupReplaySheet(group: group, viewModel: activeVM)
+            }
+        }
+        .sheet(isPresented: $showingHistory) {
+            if let group {
+                GroupHistorySheet(group: group, viewModel: activeVM)
+            }
+        }
+        .sheet(isPresented: $showingProof) {
+            if let group {
+                RoutingSavingsProofSheet(
+                    groupID: group.id,
+                    period: activeVM.savingsPeriod,
+                    viewModel: activeVM
+                )
             }
         }
         .alert(String(localized: "删除这个路由组？"), isPresented: $showingDelete) {
