@@ -34,8 +34,10 @@ struct LibraryView: View {
         case memory
         case artifacts
         case pi
+        case omp
         case rtk
         case bili
+        case ctxmode
         case browser
 
         var id: String { rawValue }
@@ -53,8 +55,10 @@ struct LibraryView: View {
             case .memory: return String(localized: "记忆")
             case .artifacts: return String(localized: "产物")
             case .pi: return "Pi"
+            case .omp: return "omp"
             case .rtk: return "RTK"
             case .bili: return "billion"
+            case .ctxmode: return "context-mode"
             case .browser: return String(localized: "浏览器")
             }
         }
@@ -72,8 +76,10 @@ struct LibraryView: View {
             case .memory: return "brain"
             case .artifacts: return "doc.richtext"
             case .pi: return "terminal"
+            case .omp: return "puzzlepiece.extension"
             case .rtk: return "arrow.triangle.branch"
             case .bili: return "rectangle.stack.fill"
+            case .ctxmode: return "shippingbox.fill"
             case .browser: return "safari.fill"
             }
         }
@@ -347,10 +353,14 @@ private struct LibraryActiveSectionView: View {
             ArtifactsSection(searchText: searchText)
         case .pi:
             LibraryPiSection().environment(piRTK)
+        case .omp:
+            LibraryOmpSection().environment(piRTK)
         case .rtk:
             LibraryRTKSection().environment(piRTK)
         case .bili:
             LibraryBiliSection(onOpenSettings: { modals.showingBiliSettings = true }).environment(piRTK)
+        case .ctxmode:
+            LibraryCtxModeSection().environment(piRTK)
         case .browser:
             LibraryBrowserSection().environment(piRTK)
         }
@@ -476,8 +486,10 @@ private struct LibraryTabStrip: View {
         case .instructions: return lib?.instructions?.agents?.count
         case .memory, .artifacts: return nil
         case .pi: return piRTK.piView?.pis.count
+        case .omp: return piRTK.ompView?.omps.count
         case .rtk: return piRTK.rtk?.agents?.count
         case .bili: return piRTK.bili?.agents?.count
+        case .ctxmode: return piRTK.ctxMode?.agents.count
         case .browser: return piRTK.browserState?.connected == true ? 1 : nil
         }
     }

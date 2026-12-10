@@ -260,6 +260,14 @@ struct GroupDetailView: View {
                         if group.ready == true {
                             MagpieStatusChip(text: String(localized: "就绪"), color: MagpieTheme.green)
                         }
+                        if group.speed == "priority" {
+                            MagpieStatusChip(text: "Fast", color: MagpieTheme.cyan)
+                        } else if group.speed == "ultrafast" {
+                            MagpieStatusChip(text: "Ultrafast", color: MagpieTheme.purple)
+                        }
+                        if group.affinity == "strict" && group.noReroute == true {
+                            MagpieStatusChip(text: String(localized: "失联拒绝"), color: MagpieTheme.amber)
+                        }
                     }
 
                     Text(group.ref)
@@ -379,6 +387,11 @@ struct GroupDetailView: View {
                         .font(.system(size: 9))
                     Text(String(localized: "对话保持：\(affinityLabel(affinity))"))
                         .font(.caption2)
+                    if affinity == "strict" && group.noReroute == true {
+                        Text(String(localized: "· 原账号失联时拒绝继续"))
+                            .font(.caption2)
+                            .foregroundStyle(MagpieTheme.amber)
+                    }
                 }
                 .foregroundStyle(MagpieTheme.textMuted)
             }

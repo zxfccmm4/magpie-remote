@@ -100,6 +100,13 @@ struct QuotaItemDTO: Codable, Sendable, Identifiable, Hashable {
         var unit: String?
         var runsOut: Double?
         var runsOutAt: String?
+        var display: String?
+        var text: Bool?
+        var balance: Double?
+        var balanceText: String?
+        var marker: Double?
+        var aside: Bool?
+        var credits: Bool?
 
         var id: String { name }
 

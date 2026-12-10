@@ -758,10 +758,13 @@ struct ProviderDetailView: View {
                             ]
                         )
                         endpointField(String(localized: "代理"), text: $proxyDraft, placeholder: "http://127.0.0.1:7890")
-                        if provider?.preset?.hasPrefix("remote") == true || provider?.addresses != nil {
+                        if provider?.takesAddresses == true || provider?.preset?.hasPrefix("remote") == true || provider?.addresses != nil {
+                            let isRemote = provider?.preset?.hasPrefix("remote") == true
                             textEditorBlock(
-                                title: String(localized: "备用 Remote 地址"),
-                                hint: String(localized: "每行一个远端 magpie 地址，按顺序故障转移"),
+                                title: isRemote ? String(localized: "备用 Remote 地址") : String(localized: "备用 Base URL"),
+                                hint: isRemote
+                                    ? String(localized: "每行一个远端 magpie 地址，按顺序故障转移")
+                                    : String(localized: "每行一个备用 Base URL；仅在主地址连接失败时按顺序故障转移"),
                                 text: $addressesDraft,
                                 minHeight: 68
                             )
@@ -2996,7 +2999,7 @@ struct ProviderDetailView: View {
             balanceToken: trimmedOrNil(balanceTokenDraft),
             contexts: contextsDraft,
             outputs: outputsDraft,
-            addresses: (provider.preset?.hasPrefix("remote") == true || provider.addresses != nil)
+            addresses: (provider.takesAddresses == true || provider.preset?.hasPrefix("remote") == true || provider.addresses != nil)
                 ? (parseList(addressesDraft) ?? [])
                 : nil,
             mediaURL: trimmedOrNil(mediaURLDraft),

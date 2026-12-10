@@ -269,7 +269,9 @@ final class SettingsViewModel {
         user: String,
         pass: String?,
         key: String?,
-        trustNewKey: Bool
+        trustNewKey: Bool,
+        members: [String]? = nil,
+        mode: String? = nil
     ) async -> Bool {
         isSaving = true
         errorMessage = nil
@@ -283,11 +285,23 @@ final class SettingsViewModel {
                 let pass: String?
                 let key: String?
                 let trustNewKey: Bool
+                let members: [String]?
+                let mode: String?
             }
             let data = try await client.sendData(
                 try Endpoint.post(
                     "/api/proxies/save",
-                    body: Body(id: id, name: name, url: url, user: user, pass: pass, key: key, trustNewKey: trustNewKey)
+                    body: Body(
+                        id: id,
+                        name: name,
+                        url: url,
+                        user: user,
+                        pass: pass,
+                        key: key,
+                        trustNewKey: trustNewKey,
+                        members: members,
+                        mode: mode
+                    )
                 ),
                 timeout: 45
             )
@@ -325,7 +339,9 @@ final class SettingsViewModel {
         user: String = "",
         pass: String? = nil,
         key: String? = nil,
-        trustNewKey: Bool = false
+        trustNewKey: Bool = false,
+        members: [String]? = nil,
+        mode: String? = nil
     ) async -> ProxyTestResultDTO? {
         isSaving = true
         errorMessage = nil
@@ -338,11 +354,22 @@ final class SettingsViewModel {
                 let pass: String?
                 let key: String?
                 let trustNewKey: Bool
+                let members: [String]?
+                let mode: String?
             }
             return try await client.send(
                 .post(
                     "/api/proxies/test",
-                    body: Body(id: id, url: url, user: user, pass: pass, key: key, trustNewKey: trustNewKey)
+                    body: Body(
+                        id: id,
+                        url: url,
+                        user: user,
+                        pass: pass,
+                        key: key,
+                        trustNewKey: trustNewKey,
+                        members: members,
+                        mode: mode
+                    )
                 ),
                 as: ProxyTestResultDTO.self,
                 timeout: 45
@@ -350,6 +377,79 @@ final class SettingsViewModel {
         } catch {
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
             return nil
+        }
+    }
+
+    /// 单个搜索 API 测试（`POST /api/pipelines/check` `{kind: "search", vendor}`）。
+    func checkSearchAPI(client: MagpieAPIClient, vendor: String) async -> PipelineCheckResultDTO? {
+        errorMessage = nil
+        do {
+            struct Body: Encodable {
+                let kind: String
+                let vendor: String
+            }
+            return try await client.send(
+                .post("/api/pipelines/check", body: Body(kind: "search", vendor: vendor)),
+                as: PipelineCheckResultDTO.self,
+                timeout: 45
+            )
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return nil
+        }
+    }
+
+    func setGroupTokens(client: MagpieAPIClient, on: Bool) async -> Bool {
+        isSaving = true
+        errorMessage = nil
+        defer { isSaving = false }
+        do {
+            struct Body: Encodable { let on: Bool }
+            let data = try await client.sendData(
+                try Endpoint.post("/api/settings/group-tokens", body: Body(on: on))
+            )
+            try applySettingsResponse(data)
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
+    func setQuotaEvery(client: MagpieAPIClient, every: Int) async -> Bool {
+        isSaving = true
+        errorMessage = nil
+        defer { isSaving = false }
+        do {
+            struct Body: Encodable { let every: Int }
+            let data = try await client.sendData(
+                try Endpoint.post("/api/settings/quota-every", body: Body(every: every))
+            )
+            try applySettingsResponse(data)
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
+    func setOpenWindow(client: MagpieAPIClient, on: Bool) async -> Bool {
+        isSaving = true
+        errorMessage = nil
+        defer { isSaving = false }
+        do {
+            struct Body: Encodable { let on: Bool }
+            let data = try await client.sendData(
+                try Endpoint.post("/api/settings/open-window", body: Body(on: on))
+            )
+            try applySettingsResponse(data)
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
         }
     }
 

@@ -704,9 +704,15 @@ struct UsageView: View {
             }
 
             if let windows = quota.windows, !windows.isEmpty {
+                let cardHide = Set(app.state?.settings?.cardHide ?? [])
+                let hideResets = cardHide.contains("resets")
+                let showLeft = app.state?.settings?.quotaLeft == true
                 VStack(spacing: 6) {
                     ForEach(Array(windows.enumerated()), id: \.offset) { _, win in
                         let formattedWin = MagpieQuotaFormat.localizedWindow(name: win.name, periodLabel: win.periodLabel)
+                        let hasMarker = win.marker != nil
+                        let clampedMarker = win.marker.map { min(max($0, 0), 100) }
+                        let isTextOnly = win.text == true
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 5) {
                                 Text(formattedWin.title)
@@ -722,26 +728,52 @@ struct UsageView: View {
                                         .background(MagpieTheme.pill, in: Capsule())
                                 }
                                 Spacer()
-                                Text(String(format: "%.0f%%", win.percentUsed))
-                                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(win.percentUsed > 80 ? MagpieTheme.amber : MagpieTheme.accent)
-                            }
-
-                            // 进度槽
-                            GeometryReader { geo in
-                                ZStack(alignment: .leading) {
-                                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                                        .fill(MagpieTheme.pill)
-                                        .frame(height: 3.5)
-
-                                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                                        .fill(win.percentUsed > 80 ? MagpieTheme.amber.gradient : MagpieTheme.accent.gradient)
-                                        .frame(width: max(geo.size.width * CGFloat(min(win.percentUsed / 100.0, 1.0)), 2), height: 3.5)
+                                if let bt = win.balanceText, !bt.isEmpty {
+                                    Text(bt)
+                                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(MagpieTheme.green)
+                                        .lineLimit(1)
+                                } else if isTextOnly, let disp = win.display, !disp.isEmpty {
+                                    Text(disp)
+                                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(MagpieTheme.textPrimary)
+                                        .lineLimit(1)
+                                } else {
+                                    Text(String(format: "%.0f%%", win.percentUsed))
+                                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(win.percentUsed > 80 ? MagpieTheme.amber : MagpieTheme.accent)
                                 }
                             }
-                            .frame(height: 3.5)
 
-                            if let reset = win.resetsAt, !reset.isEmpty {
+                            if !isTextOnly || hasMarker {
+                                // 进度槽（支持上游 quotaMarker 标线）
+                                GeometryReader { geo in
+                                    ZStack(alignment: .leading) {
+                                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                            .fill(MagpieTheme.pill)
+                                            .frame(height: 3.5)
+
+                                        if !isTextOnly {
+                                            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                                .fill(win.percentUsed > 80 ? MagpieTheme.amber.gradient : MagpieTheme.accent.gradient)
+                                                .frame(width: max(geo.size.width * CGFloat(min(win.percentUsed / 100.0, 1.0)), 2), height: 3.5)
+                                        }
+
+                                        if let clampedMarker {
+                                            let posPct = showLeft ? (100.0 - clampedMarker) : clampedMarker
+                                            let x = min(max(geo.size.width * CGFloat(posPct / 100.0) - 1, 0), max(geo.size.width - 2, 0))
+                                            Capsule()
+                                                .fill(MagpieTheme.textPrimary)
+                                                .frame(width: 2, height: 7)
+                                                .offset(x: x)
+                                        }
+                                    }
+                                    .frame(height: 7)
+                                }
+                                .frame(height: 7)
+                            }
+
+                            if !hideResets, let reset = win.resetsAt, !reset.isEmpty {
                                 Text(MagpieDateFormat.quotaResetDescription(reset))
                                     .font(.system(size: 9))
                                     .foregroundStyle(MagpieTheme.textMuted)

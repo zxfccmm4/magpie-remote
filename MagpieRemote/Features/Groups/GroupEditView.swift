@@ -29,6 +29,12 @@ struct GroupEditView: View {
     @State private var classifierMoreDraft: [String] = []
     @State private var classifyPromptDraft = ""
     @State private var rulesDraft = ""
+    @State private var speedDraft = ""
+    @State private var standardDraft: [String] = []
+    @State private var noRerouteDraft = false
+    @State private var planPreview: GroupPlanDTO?
+    @State private var isLoadingPlan = false
+    @State private var planTask: Task<Void, Never>?
     @State private var showingAdvanced = false
     @State private var rulesError: String?
 
@@ -133,6 +139,24 @@ struct GroupEditView: View {
             }
             .task { primeIfNeeded() }
             .onAppear { primeIfNeeded() }
+            .onChange(of: showingAdvanced) { _, open in
+                if open { schedulePlanPreview() }
+            }
+            .onChange(of: routingDraft) { _, _ in
+                if showingAdvanced { schedulePlanPreview() }
+            }
+            .onChange(of: members) { _, _ in
+                if showingAdvanced { schedulePlanPreview() }
+            }
+            .onChange(of: affinityDraft) { _, _ in
+                if showingAdvanced { schedulePlanPreview() }
+            }
+            .onChange(of: sinkDraft) { _, _ in
+                if showingAdvanced { schedulePlanPreview() }
+            }
+            .onChange(of: speedDraft) { _, _ in
+                if showingAdvanced { schedulePlanPreview() }
+            }
         }
     }
 
@@ -237,6 +261,29 @@ struct GroupEditView: View {
                 .pickerStyle(.menu)
                 .labelsHidden()
                 .tint(MagpieTheme.textSecondary)
+            }
+
+            if affinityDraft == "strict" {
+                Divider().background(MagpieTheme.borderSubtle)
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(String(localized: "原账号失联时"))
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(MagpieTheme.textPrimary)
+                        Text(String(localized: "已绑定的账号停用、移除或改绑时如何处理旧对话"))
+                            .font(.caption2)
+                            .foregroundStyle(MagpieTheme.textMuted)
+                    }
+                    Spacer()
+                    Picker("", selection: $noRerouteDraft) {
+                        Text(String(localized: "重新路由")).tag(false)
+                        Text(String(localized: "拒绝请求 (400)")).tag(true)
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .tint(MagpieTheme.textSecondary)
+                }
             }
 
             Divider().background(MagpieTheme.borderSubtle)
@@ -419,6 +466,14 @@ struct GroupEditView: View {
                         .font(.caption)
                         .foregroundStyle(MagpieTheme.red)
                 }
+
+                if hasFastMember || !speedDraft.isEmpty {
+                    Divider().background(MagpieTheme.borderSubtle)
+                    speedControlSection
+                }
+
+                Divider().background(MagpieTheme.borderSubtle)
+                GroupPlanPreviewBlock(plan: planPreview, isLoading: isLoadingPlan)
             }
             .padding(.top, 10)
         } label: {
@@ -670,11 +725,131 @@ struct GroupEditView: View {
         affinityDraft = editing.affinity ?? ""
         unlistedDraft = editing.unlists ?? false
         sinkDraft = editing.sink ?? false
+        speedDraft = editing.speed ?? ""
+        standardDraft = editing.standard ?? []
+        noRerouteDraft = editing.noReroute ?? false
         members = editing.orderedMembers
         classifierDraft = editing.classifier ?? ""
         classifierMoreDraft = editing.classifierMore ?? []
         classifyPromptDraft = editing.classifyPrompt ?? ""
         rulesDraft = editing.rules?.prettyText ?? ""
+    }
+
+    private var hasFastMember: Bool {
+        let infoList = viewModel.group(id: editing?.id ?? "")?.memberInfo ?? editing?.memberInfo ?? []
+        return members.contains { m in
+            if infoList.first(where: { $0.id == m })?.canFast == true { return true }
+            if viewModel.models.first(where: { $0.id == m })?.canFast == true { return true }
+            return false
+        }
+    }
+
+    private var hasUltraMember: Bool {
+        let infoList = viewModel.group(id: editing?.id ?? "")?.memberInfo ?? editing?.memberInfo ?? []
+        return members.contains { m in
+            if infoList.first(where: { $0.id == m })?.ultraOK == true { return true }
+            if viewModel.models.first(where: { $0.id == m })?.ultraOK == true { return true }
+            return false
+        }
+    }
+
+    @ViewBuilder
+    private var speedControlSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(String(localized: "组级快速模式 (Speed)"))
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(MagpieTheme.textPrimary)
+                    Text(String(localized: "统一为组内支持快模式的成员开启，个别成员可例外保持标准"))
+                        .font(.caption2)
+                        .foregroundStyle(MagpieTheme.textMuted)
+                }
+                Spacer()
+                Picker("", selection: $speedDraft) {
+                    Text(String(localized: "跟随 Agent")).tag("")
+                    Text("Fast").tag("priority")
+                    if hasUltraMember || speedDraft == "ultrafast" {
+                        Text("Ultrafast").tag("ultrafast")
+                    }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .tint(MagpieTheme.accent)
+            }
+
+            if !speedDraft.isEmpty && !members.isEmpty {
+                HStack {
+                    Text(String(localized: "保持标准速度的成员"))
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(MagpieTheme.textMuted)
+                    Spacer()
+                    Menu {
+                        ForEach(members, id: \.self) { m in
+                            let held = standardDraft.contains(m)
+                            Button {
+                                if held {
+                                    standardDraft.removeAll { $0 == m }
+                                } else {
+                                    standardDraft.append(m)
+                                }
+                            } label: {
+                                if held {
+                                    Label(m, systemImage: "checkmark")
+                                } else {
+                                    Text(m)
+                                }
+                            }
+                        }
+                    } label: {
+                        Text(standardDraft.isEmpty ? String(localized: "无例外") : String(localized: "\(standardDraft.count) 个例外"))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(MagpieTheme.accent)
+                    }
+                }
+            }
+        }
+    }
+
+    private func buildCurrentDraft() -> GroupDraft {
+        let trimmedName = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let classifier = classifierDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let filteredStandard = standardDraft.filter { members.contains($0) }
+        return GroupDraft(
+            id: slugifiedID.isEmpty ? "draft" : slugifiedID,
+            name: trimmedName,
+            members: members,
+            routing: routingDraft,
+            affinity: affinityDraft,
+            unlists: unlistedDraft,
+            sink: sinkDraft,
+            speed: speedDraft,
+            standard: filteredStandard.isEmpty ? nil : filteredStandard,
+            noReroute: affinityDraft == "strict" ? noRerouteDraft : false,
+            keys: editing?.keys,
+            accounts: editing?.accounts,
+            classifier: classifier.isEmpty ? nil : classifier,
+            classifierMore: classifierMoreDraft.isEmpty ? nil : classifierMoreDraft,
+            classifyPrompt: classifyPromptDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? nil
+                : classifyPromptDraft.trimmingCharacters(in: .whitespacesAndNewlines),
+            rules: JSONValue.parse(rulesDraft.trimmingCharacters(in: .whitespacesAndNewlines))
+        )
+    }
+
+    private func schedulePlanPreview() {
+        planTask?.cancel()
+        guard let client = app.client else { return }
+        planTask = Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            isLoadingPlan = true
+            let req = GroupSaveRequest.saving(draft: buildCurrentDraft(), editing: editing, from: fromID)
+            let res = await viewModel.planGroup(client: client, request: req)
+            guard !Task.isCancelled else { return }
+            planPreview = res
+            isLoadingPlan = false
+        }
     }
 
     private func save() {
@@ -702,6 +877,7 @@ struct GroupEditView: View {
         isSaving = true
         let trimmedName = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         let classifier = classifierDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let filteredStandard = standardDraft.filter { members.contains($0) }
         let draft = GroupDraft(
             id: slugifiedID,
             name: trimmedName,
@@ -710,6 +886,9 @@ struct GroupEditView: View {
             affinity: affinityDraft,
             unlists: unlistedDraft,
             sink: sinkDraft,
+            speed: speedDraft,
+            standard: filteredStandard.isEmpty ? nil : filteredStandard,
+            noReroute: affinityDraft == "strict" ? noRerouteDraft : false,
             keys: editing?.keys,
             accounts: editing?.accounts,
             classifier: classifier.isEmpty ? nil : classifier,

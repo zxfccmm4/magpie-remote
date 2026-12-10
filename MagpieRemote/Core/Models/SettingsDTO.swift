@@ -86,6 +86,11 @@ struct SettingsDTO: Codable, Sendable, Hashable {
     var codexAgentsV1: Bool?
     var trayUsageEvery: Int?
     var quotaReads: String?
+    var quotaEvery: Int?
+    var cardHide: [String]?
+    var noGroupTokens: Bool?
+    var openInTray: Bool?
+    var fallbackFont: String?
     var plainNames: Bool?
     var gpuRendering: Bool?
     var inContainer: Bool?
@@ -411,6 +416,11 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         self.codexAgentsV1 = try? container.decodeIfPresent(Bool.self, forKey: .codexAgentsV1)
         self.trayUsageEvery = try? container.decodeIfPresent(Int.self, forKey: .trayUsageEvery)
         self.quotaReads = try? container.decodeIfPresent(String.self, forKey: .quotaReads)
+        self.quotaEvery = try? container.decodeIfPresent(Int.self, forKey: .quotaEvery)
+        self.cardHide = try? container.decodeIfPresent([String].self, forKey: .cardHide)
+        self.noGroupTokens = try? container.decodeIfPresent(Bool.self, forKey: .noGroupTokens)
+        self.openInTray = try? container.decodeIfPresent(Bool.self, forKey: .openInTray)
+        self.fallbackFont = try? container.decodeIfPresent(String.self, forKey: .fallbackFont)
         self.plainNames = try? container.decodeIfPresent(Bool.self, forKey: .plainNames)
         self.agentOrder = try? container.decodeIfPresent([String].self, forKey: .agentOrder)
         self.agentsHidden = try? container.decodeIfPresent([String].self, forKey: .agentsHidden)
@@ -584,7 +594,7 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         case version, gateway, dir
         case barkKeySet, barkServer, barkDaily, telegramChat, telegramSet, telegramAPI, discordSet, pushoverSet
         case awake = "keepAwake"
-        case fullContext, codexAgentsV1, trayUsageEvery, quotaReads, plainNames, gpuRendering, inContainer
+        case fullContext, codexAgentsV1, trayUsageEvery, quotaReads, quotaEvery, cardHide, noGroupTokens, openInTray, fallbackFont, plainNames, gpuRendering, inContainer
         case agentOrder, agentsHidden, agentsShown, usageOrder
         case otel, fx
         case disabledModels, gatewayMode, requestArchive, requestArchiveLocal
@@ -627,7 +637,7 @@ struct AgentArrangeRequest: Encodable, Sendable, Equatable {
     }
 }
 
-/// 命名代理（支持 HTTP / SOCKS5 / SSH，`savedProxyJSON`）。
+/// 命名代理（支持 HTTP / SOCKS5 / SSH 与故障转移组，`savedProxyJSON`）。
 struct SavedProxyDTO: Codable, Sendable, Identifiable, Hashable {
     var id: String
     var name: String
@@ -636,12 +646,19 @@ struct SavedProxyDTO: Codable, Sendable, Identifiable, Hashable {
     var hasPass: Bool?
     var hasKey: Bool?
     var hostKey: String?
+    var members: [String]?
+    var mode: String?
+    var using: String?
     var uses: [ProxyUseDTO]?
     /// 服务端 `savedProxyJSON.check`（上次连通性检测结果）。
     var test: ProxyTestResultDTO?
 
     var isSSH: Bool {
-        url.lowercased().hasPrefix("ssh://")
+        !isFailoverGroup && url.lowercased().hasPrefix("ssh://")
+    }
+
+    var isFailoverGroup: Bool {
+        !(members ?? []).isEmpty
     }
 
     init(
@@ -652,6 +669,9 @@ struct SavedProxyDTO: Codable, Sendable, Identifiable, Hashable {
         hasPass: Bool? = nil,
         hasKey: Bool? = nil,
         hostKey: String? = nil,
+        members: [String]? = nil,
+        mode: String? = nil,
+        using: String? = nil,
         uses: [ProxyUseDTO]? = nil,
         test: ProxyTestResultDTO? = nil
     ) {
@@ -662,6 +682,9 @@ struct SavedProxyDTO: Codable, Sendable, Identifiable, Hashable {
         self.hasPass = hasPass
         self.hasKey = hasKey
         self.hostKey = hostKey
+        self.members = members
+        self.mode = mode
+        self.using = using
         self.uses = uses
         self.test = test
     }
@@ -679,12 +702,15 @@ struct SavedProxyDTO: Codable, Sendable, Identifiable, Hashable {
         self.hasPass = try? container.decodeIfPresent(Bool.self, forKey: .hasPass)
         self.hasKey = try? container.decodeIfPresent(Bool.self, forKey: .hasKey)
         self.hostKey = try? container.decodeIfPresent(String.self, forKey: .hostKey)
+        self.members = try? container.decodeIfPresent([String].self, forKey: .members)
+        self.mode = try? container.decodeIfPresent(String.self, forKey: .mode)
+        self.using = try? container.decodeIfPresent(String.self, forKey: .using)
         self.uses = try? container.decodeIfPresent([ProxyUseDTO].self, forKey: .uses)
         self.test = try? container.decodeIfPresent(ProxyTestResultDTO.self, forKey: .test)
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, url, user, hasPass, hasKey, hostKey, uses
+        case id, name, url, user, hasPass, hasKey, hostKey, members, mode, using, uses
         case test = "check"
     }
 }
@@ -701,6 +727,7 @@ extension SettingsDTO {
         case "sessionTerminal": return sessionTerminal
         case "imageResolution": return imageResolution
         case "updateChannel": return updateChannel
+        case "fallbackFont": return fallbackFont
         default: return nil
         }
     }
@@ -710,6 +737,7 @@ extension SettingsDTO {
         case "textSize": return textSize
         case "dayStart": return dayStart
         case "updateEvery": return updateEvery
+        case "quotaEvery": return quotaEvery
         default: return nil
         }
     }
@@ -726,6 +754,8 @@ extension SettingsDTO {
         case "quotaLeft": return quotaLeft
         case "chineseUnits": return chineseUnits
         case "inUncached": return inUncached
+        case "noGroupTokens": return noGroupTokens
+        case "openInTray": return openInTray
         case "hideRequestText": return hideRequestText
         case "agentTelemetryOff": return agentTelemetryOff
         case "claudeCache": return claudeCacheEnabled
@@ -745,8 +775,14 @@ struct ProxyUseDTO: Codable, Sendable, Hashable {
     var whereUsed: String?
     var provider: String?
     var account: String?
+    var shown: String?
+    var model: String?
+    var group: String?
 
     var displayLabel: String? {
+        if let group, !group.isEmpty {
+            return String(localized: "故障转移组 \(group)")
+        }
         if let whereUsed, !whereUsed.isEmpty {
             switch whereUsed {
             case "global": return String(localized: "全局代理")
@@ -756,17 +792,21 @@ struct ProxyUseDTO: Codable, Sendable, Hashable {
             }
         }
         if let provider, !provider.isEmpty {
-            if let account, !account.isEmpty {
-                return "\(provider) (\(account))"
+            let acc = (shown?.isEmpty == false) ? shown : account
+            if let acc, !acc.isEmpty {
+                return "\(provider) (\(acc))"
+            }
+            if let model, !model.isEmpty {
+                return "\(provider)/\(model)"
             }
             return provider
         }
-        return account?.isEmpty == false ? account : nil
+        return (shown?.isEmpty == false ? shown : account)?.isEmpty == false ? (shown ?? account) : nil
     }
 
     enum CodingKeys: String, CodingKey {
         case whereUsed = "where"
-        case provider, account
+        case provider, account, shown, model, group
     }
 }
 

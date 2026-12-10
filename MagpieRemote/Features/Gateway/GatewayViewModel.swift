@@ -308,6 +308,42 @@ final class GatewayViewModel {
         }
     }
 
+    /// 读取该网关密钥可命名别名的允许模型清单（`GET /api/caller-keys/models?key=<keyID>`）。
+    func loadKeyModels(client: MagpieAPIClient, keyID: String) async -> [GatewayModelDTO] {
+        do {
+            let res: GatewayModelsResponseDTO = try await client.send(
+                .get("/api/caller-keys/models", query: [URLQueryItem(name: "key", value: keyID)]),
+                as: GatewayModelsResponseDTO.self
+            )
+            return (res.models ?? []).filter { $0.account != true && $0.key != true }
+        } catch {
+            return []
+        }
+    }
+
+    /// 设置网关密钥的模型别名映射（`POST /api/caller-keys/aliases-key`）。
+    func setAliases(client: MagpieAPIClient, keyID: String, aliases: [String: String]) async -> Bool {
+        isOperating = true
+        errorMessage = nil
+        defer { isOperating = false }
+        do {
+            struct Body: Encodable {
+                var key: String
+                var aliases: [String: String]
+            }
+            let res: GatewayKeysResponseDTO = try await client.send(
+                .post("/api/caller-keys/aliases-key", body: Body(key: keyID, aliases: aliases)),
+                as: GatewayKeysResponseDTO.self
+            )
+            self.keys = res.keys
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
     func loadAgentsOff(client: MagpieAPIClient) async {
         if let res = try? await client.send(.get("/api/agents-off"), as: AgentsOffDTO.self) {
             agentsOff = res

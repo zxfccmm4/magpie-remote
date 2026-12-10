@@ -69,6 +69,9 @@ struct GroupDTO: Codable, Sendable, Identifiable, Hashable {
     var levels: [String]?
     var fast: [String]?
     var ultra: [String]?
+    var speed: String?
+    var standard: [String]?
+    var noReroute: Bool?
     var weights: [String: Int]?
     var effortMaps: [String: [String: String]]?
     var family: String?
@@ -94,7 +97,7 @@ struct GroupDTO: Codable, Sendable, Identifiable, Hashable {
         case id, ref, name, note, members, former, match, matched, placed
         case routing, affinity, classifier, classifierMore, intentSure, classifyPrompt, classifyImage
         case effort, template, rules, pick, review, unlists, sink, noSink, firstToken, patience
-        case off, disabled, keys, accounts, compact, levels, fast, ultra, weights, effortMaps
+        case off, disabled, keys, accounts, compact, levels, fast, ultra, speed, standard, noReroute, weights, effortMaps
         case family, redact, seen, auto, hidden, ready, holds, offers, shared, picked, decides
         case memberInfo, patterns, routedAt, context, classifierFailed, deciding, corrections
     }
@@ -136,6 +139,9 @@ struct GroupDTO: Codable, Sendable, Identifiable, Hashable {
         self.levels = try? c.decodeIfPresent([String].self, forKey: .levels)
         self.fast = try? c.decodeIfPresent([String].self, forKey: .fast)
         self.ultra = try? c.decodeIfPresent([String].self, forKey: .ultra)
+        self.speed = try? c.decodeIfPresent(String.self, forKey: .speed)
+        self.standard = try? c.decodeIfPresent([String].self, forKey: .standard)
+        self.noReroute = try? c.decodeIfPresent(Bool.self, forKey: .noReroute)
         self.weights = try? c.decodeIfPresent([String: Int].self, forKey: .weights)
         self.effortMaps = try? c.decodeIfPresent([String: [String: String]].self, forKey: .effortMaps)
         self.family = try? c.decodeIfPresent(String.self, forKey: .family)
@@ -188,6 +194,9 @@ struct GroupDTO: Codable, Sendable, Identifiable, Hashable {
             affinity: affinity ?? "",
             unlists: unlists ?? false,
             sink: sink ?? false,
+            speed: speed ?? "",
+            standard: standard,
+            noReroute: noReroute ?? false,
             keys: keys,
             accounts: accounts,
             classifier: classifier,
@@ -207,6 +216,9 @@ struct GroupDraft: Sendable, Equatable {
     var affinity: String
     var unlists: Bool
     var sink: Bool
+    var speed: String = ""
+    var standard: [String]? = nil
+    var noReroute: Bool = false
     var keys: [String]? = nil
     var accounts: [String]? = nil
     var classifier: String? = nil
@@ -533,6 +545,9 @@ struct GroupSaveRequest: Encodable, Sendable {
     var levels: [String]? = nil
     var fast: [String]? = nil
     var ultra: [String]? = nil
+    var speed: String? = nil
+    var standard: [String]? = nil
+    var noReroute: Bool? = nil
     var weights: [String: Int]? = nil
     var effortMaps: [String: [String: String]]? = nil
     var family: String? = nil
@@ -579,6 +594,9 @@ struct GroupSaveRequest: Encodable, Sendable {
             levels: group.levels,
             fast: keptFast,
             ultra: group.ultra?.filter { fastSet.contains($0) && memberSet.contains($0) },
+            speed: group.speed,
+            standard: group.standard?.filter { memberSet.contains($0) },
+            noReroute: group.affinity == "strict" ? group.noReroute : nil,
             weights: group.weights?.filter { memberSet.contains($0.key) && $0.value > 1 },
             effortMaps: group.effortMaps?.filter { memberSet.contains($0.key) && !$0.value.isEmpty },
             family: group.family,
@@ -628,6 +646,9 @@ struct GroupSaveRequest: Encodable, Sendable {
             levels: editing?.levels,
             fast: keptFast,
             ultra: editing?.ultra?.filter { fastSet.contains($0) && memberSet.contains($0) },
+            speed: draft.speed.isEmpty ? nil : draft.speed,
+            standard: draft.standard?.filter { memberSet.contains($0) },
+            noReroute: draft.affinity == "strict" && draft.noReroute ? true : nil,
             weights: editing?.weights?.filter { memberSet.contains($0.key) && $0.value > 1 },
             effortMaps: editing?.effortMaps?.filter { memberSet.contains($0.key) && !$0.value.isEmpty },
             family: editing?.family,
@@ -669,6 +690,9 @@ struct GroupSaveRequest: Encodable, Sendable {
         try c.encodeIfPresent(levels, forKey: .levels)
         try c.encodeIfPresent(fast, forKey: .fast)
         try c.encodeIfPresent(ultra, forKey: .ultra)
+        try c.encodeIfPresent(speed, forKey: .speed)
+        try c.encodeIfPresent(standard, forKey: .standard)
+        try c.encodeIfPresent(noReroute, forKey: .noReroute)
         try c.encodeIfPresent(weights, forKey: .weights)
         try c.encodeIfPresent(effortMaps, forKey: .effortMaps)
         try c.encodeIfPresent(family, forKey: .family)
@@ -681,7 +705,7 @@ struct GroupSaveRequest: Encodable, Sendable {
         case id, name, members, routing, affinity, unlists, sink, keys, accounts
         case classifier, classifierMore, classifyPrompt, rules, from
         case note, match, placed, noSink, firstToken, patience, off, pick, review
-        case intentSure, effort, context, compact, levels, fast, ultra
+        case intentSure, effort, context, compact, levels, fast, ultra, speed, standard, noReroute
         case weights, effortMaps, family, redact, former, template
     }
 }

@@ -763,7 +763,108 @@ private struct SettingsUsageSectionView: View {
                 tint: MagpieTheme.accent,
                 isOn: SettingsBindings.bool(from: settings, key: "inUncached", fallback: false, onSet: onUpdateBool)
             )
+            if settings?.quotaReads != "asked" {
+                SettingsRowDividerView()
+                SettingsIntPickerRowView(
+                    title: String(localized: "后台自动刷新额度"),
+                    subtitle: String(localized: "按固定间隔在后台读取配额，面板与告警共用"),
+                    icon: "arrow.clockwise.circle.fill",
+                    tint: MagpieTheme.green,
+                    selection: Binding(
+                        get: { settings?.quotaEvery ?? 0 },
+                        set: { every in
+                            guard let client = app.client else { return }
+                            Task {
+                                if await viewModel.setQuotaEvery(client: client, every: every),
+                                   let updated = viewModel.settings {
+                                    app.syncSettings(updated)
+                                }
+                            }
+                        }
+                    ),
+                    options: [
+                        (0, String(localized: "关闭")),
+                        (5, String(localized: "5 分钟")),
+                        (10, String(localized: "10 分钟")),
+                        (15, String(localized: "15 分钟")),
+                        (20, String(localized: "20 分钟")),
+                        (30, String(localized: "30 分钟"))
+                    ]
+                )
+            }
+            SettingsRowDividerView()
+            cardDetailsRow
         }
+    }
+
+    private var cardDetailsRow: some View {
+        let canonical: [(id: String, label: String)] = [
+            ("pace", String(localized: "节奏值")),
+            ("whole", String(localized: "整周期估算")),
+            ("cost", String(localized: "估算 API 价")),
+            ("resets", String(localized: "重置卡行"))
+        ]
+        let hidden = Set(settings?.cardHide ?? [])
+        let shown = canonical.filter { !hidden.contains($0.id) }
+        let summary: String = {
+            if shown.count == canonical.count { return String(localized: "全部显示") }
+            if shown.isEmpty { return String(localized: "仅重置时间") }
+            return shown.map(\.label).joined(separator: " · ")
+        }()
+
+        return HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(MagpieTheme.amberSoft)
+                    .frame(width: 30, height: 30)
+                Image(systemName: "eye.slash.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(MagpieTheme.amber)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(String(localized: "额度卡片详情显示"))
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(MagpieTheme.textPrimary)
+                Text(String(localized: "选择卡片上保留的明细与重置次数行"))
+                    .font(.caption2)
+                    .foregroundStyle(MagpieTheme.textMuted)
+            }
+            Spacer()
+            Menu {
+                ForEach(canonical, id: \.id) { part in
+                    let isShown = !hidden.contains(part.id)
+                    Button {
+                        guard let client = app.client else { return }
+                        var nextHidden = hidden
+                        if isShown { nextHidden.insert(part.id) } else { nextHidden.remove(part.id) }
+                        let ordered = canonical.map(\.id).filter { nextHidden.contains($0) }
+                        Task {
+                            await viewModel.update(client: client, key: "cardHide", value: ordered)
+                            if let updated = viewModel.settings {
+                                app.syncSettings(updated)
+                            }
+                        }
+                    } label: {
+                        if isShown {
+                            Label(part.label, systemImage: "checkmark")
+                        } else {
+                            Text(part.label)
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(summary)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 10, weight: .semibold))
+                }
+                .font(.caption.weight(.medium))
+                .foregroundStyle(MagpieTheme.accent)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
     }
 }
 

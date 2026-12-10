@@ -114,6 +114,43 @@ struct GatewayUsageItemDTO: Codable, Sendable, Hashable {
     }
 }
 
+/// `gateway.Prompt`：单次请求的上下文拆分（含 `upstream` 上游添加）。
+struct GatewayPromptDTO: Codable, Sendable, Hashable {
+    var window: Int?
+    var tokens: Int?
+    var counted: Bool?
+    var held: Bool?
+    var turns: Int?
+    var parts: [GatewayPromptPartDTO]?
+}
+
+struct GatewayPromptPartDTO: Codable, Sendable, Identifiable, Hashable {
+    var kind: String
+    var tokens: Int
+    var items: [GatewayPromptItemDTO]?
+
+    var id: String { kind }
+    var isUpstream: Bool { kind == "upstream" }
+
+    var localizedTitle: String {
+        switch kind {
+        case "system": return String(localized: "系统提示词")
+        case "tools": return String(localized: "工具")
+        case "skills": return String(localized: "技能")
+        case "history", "conversation": return String(localized: "会话内容")
+        case "upstream": return String(localized: "上游添加")
+        default: return kind
+        }
+    }
+}
+
+struct GatewayPromptItemDTO: Codable, Sendable, Hashable {
+    var name: String?
+    var tag: String?
+    var n: Int?
+    var tokens: Int?
+}
+
 /// 单次路由决策的完整实体（原版 routeJSON / gateway.Route）
 struct GatewayRouteDTO: Decodable, Sendable, Identifiable, Hashable {
     var id: Int64
@@ -146,6 +183,7 @@ struct GatewayRouteDTO: Decodable, Sendable, Identifiable, Hashable {
     var archive: String?
     var tries: [GatewayTryDTO]?
     var usage: [GatewayUsageItemDTO]?
+    var prompt: GatewayPromptDTO?
 
     /// 解码时解析一次的时间，供排序、分组与渲染复用，避免反复创建 ISO8601 formatter。
     private(set) var parsedDate: Date?
@@ -157,7 +195,7 @@ struct GatewayRouteDTO: Decodable, Sendable, Identifiable, Hashable {
         case session
         case sessionTitle
         case parentSession = "parent_session"
-        case moved, served, firstReasoning, reasoningHidden, archive, tries, usage
+        case moved, served, firstReasoning, reasoningHidden, archive, tries, usage, prompt
     }
 
     init(from decoder: Decoder) throws {
@@ -193,6 +231,7 @@ struct GatewayRouteDTO: Decodable, Sendable, Identifiable, Hashable {
         self.archive = try? c.decodeIfPresent(String.self, forKey: .archive)
         self.tries = try? c.decodeIfPresent([GatewayTryDTO].self, forKey: .tries)
         self.usage = try? c.decodeIfPresent([GatewayUsageItemDTO].self, forKey: .usage)
+        self.prompt = try? c.decodeIfPresent(GatewayPromptDTO.self, forKey: .prompt)
     }
 
     /// 实际发往上游厂商的模型 ID（当与 `model` 不同时展示，upstream `Try.Wire`）。

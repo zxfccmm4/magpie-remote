@@ -124,7 +124,9 @@ struct GroupsView: View {
                                     NavigationLink(value: group.ref) {
                                         GroupCard(
                                             group: group,
-                                            tokenSeries: viewModel.groupTokens?.groups[group.id]
+                                            tokenSeries: app.state?.settings?.noGroupTokens == true
+                                                ? nil
+                                                : viewModel.groupTokens?.groups[group.id]
                                         )
                                     }
                                     .buttonStyle(.plain)
@@ -161,6 +163,18 @@ struct GroupsView: View {
                                             share(group)
                                         } label: {
                                             Label(String(localized: "复制分享文本"), systemImage: "square.and.arrow.up")
+                                        }
+                                        if app.state?.settings?.noGroupTokens != true {
+                                            Button {
+                                                guard let client = app.client else { return }
+                                                Task {
+                                                    if let updated = await viewModel.setGroupTokens(client: client, on: false) {
+                                                        app.syncSettings(updated)
+                                                    }
+                                                }
+                                            } label: {
+                                                Label(String(localized: "隐藏分组 Tokens 行"), systemImage: "eye.slash")
+                                            }
                                         }
                                         Button(role: .destructive) {
                                             deletingGroupID = group.id

@@ -19,9 +19,9 @@ struct MagpieIconView: View {
         "kigi", "kilo", "kilocode", "kimi", "lambda", "liquid", "llamacpp", "llmapi",
         "lmstudio", "longcat", "mimocode", "moonshot", "mu", "nebius", "nousresearch",
         "obsidian", "oi", "ollama", "omlx", "omo", "omp", "openai", "opencode",
-        "openrouter", "openwebui", "paimon", "parasail", "pi", "poe", "prime-agent",
+        "openrouter", "openwebui", "paimon", "parasail", "paseo", "pi", "poe", "prime-agent",
         "qoder", "raycast", "reka", "replicate", "roocode", "stepfun", "synthetic",
-        "tinycast", "trae", "vercel", "vscode", "windsurf", "xai", "xiaomimimo",
+        "tinycast", "trae", "vercel", "vscode", "windsurf", "wox", "xai", "xiaomimimo",
         "yi", "zai", "zed", "zenmux", "zeroone"
     ]
 
@@ -214,6 +214,10 @@ struct MagpieIconView: View {
             candidates.append("meta-color")
         } else if lowerName.contains("openrouter") {
             candidates.append("openrouter")
+        } else if lowerName.contains("paseo") || lowerName.contains("getpaseo") {
+            candidates.append("paseo")
+        } else if lowerName == "wox" || lowerName.hasPrefix("wox ") || lowerName.hasSuffix(" wox") || lowerName.contains("wox-launcher") {
+            candidates.append("wox")
         }
 
         // 验证 Asset Catalog 中是否存在

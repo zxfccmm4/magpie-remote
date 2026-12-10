@@ -528,4 +528,327 @@ final class UpstreamParitySyncTests: XCTestCase {
         XCTAssertEqual(vm.installedKindCounts(search: "")[.middleware], 1)
         XCTAssertEqual(vm.installedKindCounts(search: "")[.tools], 1)
     }
+
+    // MARK: - 11. 2026-12-06 → 2026-12-10 上游同步回归（v0.1.6067）
+
+    func testGroupSpeedStandardNoRerouteAndSaveRoundTrip() throws {
+        let json = """
+        {
+          "id": "gpt-pool",
+          "name": "GPT Pool",
+          "members": ["openai/gpt-5", "azure/gpt-5"],
+          "routing": "smart",
+          "affinity": "strict",
+          "speed": "priority",
+          "standard": ["azure/gpt-5", "removed/model"],
+          "noReroute": true
+        }
+        """.data(using: .utf8)!
+
+        let group = try JSONDecoder().decode(GroupDTO.self, from: json)
+        XCTAssertEqual(group.speed, "priority")
+        XCTAssertEqual(group.standard, ["azure/gpt-5", "removed/model"])
+        XCTAssertEqual(group.noReroute, true)
+
+        let saveReq = GroupSaveRequest.saving(draft: group.draft, editing: group, from: group.id)
+        let encoded = try JSONEncoder().encode(saveReq)
+        let dict = try JSONSerialization.jsonObject(with: encoded) as? [String: Any]
+        XCTAssertEqual(dict?["speed"] as? String, "priority")
+        XCTAssertEqual(dict?["standard"] as? [String], ["azure/gpt-5"])
+        XCTAssertEqual(dict?["noReroute"] as? Bool, true)
+
+        // affinity != "strict" 时 noReroute 应自动省略
+        var nonStrictDraft = group.draft
+        nonStrictDraft.affinity = "session"
+        let nonStrictReq = GroupSaveRequest.saving(draft: nonStrictDraft, editing: group, from: group.id)
+        let nonStrictDict = try JSONSerialization.jsonObject(with: try JSONEncoder().encode(nonStrictReq)) as? [String: Any]
+        XCTAssertNil(nonStrictDict?["noReroute"])
+
+        // reordering 保留 speed 与有效成员的 standard
+        let reordered = GroupSaveRequest.reordering(group: group, members: ["azure/gpt-5", "openai/gpt-5"])
+        XCTAssertEqual(reordered.speed, "priority")
+        XCTAssertEqual(reordered.standard, ["azure/gpt-5"])
+        XCTAssertEqual(reordered.noReroute, true)
+    }
+
+    func testDecodeGroupPlanAndSavedProof1hCacheWrite() throws {
+        let planJSON = """
+        {
+          "routing": "weight",
+          "depends": "fit",
+          "rows": [
+            {
+              "id": "k1",
+              "provider": "anthropic",
+              "name": "Anthropic",
+              "who": "work",
+              "kind": "account",
+              "model": "claude-sonnet-4-6",
+              "known": true,
+              "used": 0.25,
+              "lateTtft": 420.5,
+              "lateTps": 85.0,
+              "price": {"input": 3.0, "output": 15.0},
+              "member": "anthropic/claude-sonnet-4-6",
+              "share": 0.6
+            }
+          ],
+          "out": [
+            {
+              "id": "k2",
+              "provider": "openai",
+              "name": "OpenAI",
+              "model": "gpt-5",
+              "kind": "provider",
+              "member": "openai/gpt-5",
+              "paused": true,
+              "rest": {"until": "2026-12-10T02:00:00Z", "why": "429"}
+            }
+          ]
+        }
+        """.data(using: .utf8)!
+
+        let plan = try JSONDecoder().decode(GroupPlanDTO.self, from: planJSON)
+        XCTAssertEqual(plan.routing, "weight")
+        XCTAssertEqual(plan.depends, "fit")
+        XCTAssertEqual(plan.rows.count, 1)
+        XCTAssertEqual(plan.rows.first?.share, 0.6)
+        XCTAssertEqual(plan.rows.first?.lateTtft, 420.5)
+        XCTAssertEqual(plan.rows.first?.price?.output, 15.0)
+        XCTAssertEqual(plan.out?.first?.paused, true)
+        XCTAssertEqual(plan.out?.first?.rest?.why, "429")
+
+        let proofJSON = """
+        {
+          "id": "claude-mix",
+          "name": "Claude Mix",
+          "period": "30d",
+          "cost": 12.0,
+          "alone": 25.0,
+          "member": "anthropic/claude-opus-4-6",
+          "calls": 10,
+          "price": {
+            "input": 15.0,
+            "output": 75.0,
+            "cache_read": 1.5,
+            "cache_write": 18.75,
+            "cache_write_1h": 30.0
+          },
+          "members": [
+            {
+              "member": "anthropic/claude-opus-4-6",
+              "calls": 10,
+              "in": 1000,
+              "out": 500,
+              "cache_read": 2000,
+              "cache_write": 800,
+              "cache_write_1h": 300,
+              "cost": 12.0,
+              "alone": 25.0
+            }
+          ],
+          "recent": [
+            {
+              "member": "anthropic/claude-opus-4-6",
+              "in": 100,
+              "out": 50,
+              "cache_read": 200,
+              "cache_write": 80,
+              "cache_write_1h": 30,
+              "priced": true,
+              "cost": 1.2,
+              "alone": 2.5
+            }
+          ]
+        }
+        """.data(using: .utf8)!
+
+        let proof = try JSONDecoder().decode(SavedProofDTO.self, from: proofJSON)
+        XCTAssertEqual(proof.price?.cacheWrite1h, 30.0)
+        XCTAssertEqual(proof.members.first?.cacheWrite1h, 300)
+        XCTAssertEqual(proof.recent.first?.cacheWrite1h, 30)
+        XCTAssertEqual(proof.recent.first?.priced, true)
+    }
+
+    func testDecodeFailoverProxySettingsAndProviderTakesAddresses() throws {
+        let proxyJSON = """
+        {
+          "id": "failover-1",
+          "name": "Main Failover",
+          "url": "http://127.0.0.1:7890",
+          "members": ["p1", "p2"],
+          "mode": "latency",
+          "using": "p2",
+          "uses": [{"where": "global"}, {"group": "failover-1"}]
+        }
+        """.data(using: .utf8)!
+
+        let proxy = try JSONDecoder().decode(SavedProxyDTO.self, from: proxyJSON)
+        XCTAssertTrue(proxy.isFailoverGroup)
+        XCTAssertFalse(proxy.isSSH)
+        XCTAssertEqual(proxy.members, ["p1", "p2"])
+        XCTAssertEqual(proxy.mode, "latency")
+        XCTAssertEqual(proxy.using, "p2")
+        XCTAssertEqual(proxy.uses?.last?.group, "failover-1")
+
+        let settingsJSON = """
+        {
+          "noGroupTokens": true,
+          "quotaEvery": 15,
+          "cardHide": ["pace", "resets"],
+          "openInTray": true,
+          "fallbackFont": "Symbols Nerd Font"
+        }
+        """.data(using: .utf8)!
+
+        let settings = try JSONDecoder().decode(SettingsDTO.self, from: settingsJSON)
+        XCTAssertEqual(settings.noGroupTokens, true)
+        XCTAssertEqual(settings.quotaEvery, 15)
+        XCTAssertEqual(settings.cardHide, ["pace", "resets"])
+        XCTAssertEqual(settings.openInTray, true)
+        XCTAssertEqual(settings.fallbackFont, "Symbols Nerd Font")
+
+        let providerJSON = """
+        {
+          "id": "custom-relay",
+          "name": "Custom Relay",
+          "takesAddresses": true,
+          "addresses": ["https://backup.example.com/v1"]
+        }
+        """.data(using: .utf8)!
+
+        let provider = try JSONDecoder().decode(ProviderDTO.self, from: providerJSON)
+        XCTAssertEqual(provider.takesAddresses, true)
+        XCTAssertEqual(provider.addresses, ["https://backup.example.com/v1"])
+
+        let checkJSON = """
+        {
+          "kind": "search",
+          "ok": true,
+          "ms": 412,
+          "searches": [{"name": "context.dev", "ok": true, "ms": 412}]
+        }
+        """.data(using: .utf8)!
+
+        let check = try JSONDecoder().decode(PipelineCheckResultDTO.self, from: checkJSON)
+        XCTAssertTrue(check.ok)
+        XCTAssertEqual(check.ms, 412)
+        XCTAssertEqual(check.searches?.first?.name, "context.dev")
+    }
+
+    func testDecodeQuotaWindowExtensionsPromptUpstreamAndGatewayAliases() throws {
+        let quotaJSON = """
+        {
+          "provider": "workbuddy",
+          "name": "WorkBuddy",
+          "windows": [
+            {
+              "name": "Credits",
+              "used": 40,
+              "remaining": 60,
+              "balance": 10996,
+              "balanceText": "10,996 积分",
+              "marker": 28.2,
+              "display": "28.2%",
+              "text": false,
+              "aside": true,
+              "credits": true
+            }
+          ]
+        }
+        """.data(using: .utf8)!
+
+        let quota = try JSONDecoder().decode(QuotaItemDTO.self, from: quotaJSON)
+        let win = try XCTUnwrap(quota.windows?.first)
+        XCTAssertEqual(win.balanceText, "10,996 积分")
+        XCTAssertEqual(win.marker, 28.2)
+        XCTAssertEqual(win.aside, true)
+        XCTAssertEqual(win.credits, true)
+
+        let routeJSON = """
+        {
+          "id": 99,
+          "prompt": {
+            "window": 512000,
+            "tokens": 11318,
+            "counted": true,
+            "parts": [
+              {"kind": "system", "tokens": 651},
+              {"kind": "tools", "tokens": 812},
+              {"kind": "upstream", "tokens": 9855}
+            ]
+          }
+        }
+        """.data(using: .utf8)!
+
+        let route = try JSONDecoder().decode(GatewayRouteDTO.self, from: routeJSON)
+        XCTAssertEqual(route.prompt?.parts?.count, 3)
+        XCTAssertEqual(route.prompt?.parts?.last?.isUpstream, true)
+        XCTAssertEqual(route.prompt?.parts?.last?.tokens, 9855)
+
+        let keyJSON = """
+        {
+          "id": "k1",
+          "name": "Dev Key",
+          "models": ["openai/gpt-5"],
+          "aliases": {"fast-gpt": "openai/gpt-5"}
+        }
+        """.data(using: .utf8)!
+
+        let key = try JSONDecoder().decode(GatewayKeyDTO.self, from: keyJSON)
+        XCTAssertEqual(key.aliases?["fast-gpt"], "openai/gpt-5")
+    }
+
+    @MainActor
+    func testDecodeCtxModeOmpPluginsAndNewIcons() throws {
+        let ctxJSON = """
+        {
+          "node": "24.23.0",
+          "nodeMin": "24.15.0",
+          "nodeOK": true,
+          "url": "https://github.com/mksglu/context-mode",
+          "agents": [
+            {"id": "claude", "name": "Claude Code", "icon": "claude", "on": true}
+          ],
+          "stats": {
+            "calls": 120,
+            "produced": 400000,
+            "returned": 40000,
+            "saved": 360000,
+            "projects": 3,
+            "days": [{"date": "2026-12-09", "calls": 50, "produced": 160000, "saved": 144000}],
+            "agents": {"claude": {"calls": 120, "saved": 360000}}
+          }
+        }
+        """.data(using: .utf8)!
+
+        let ctx = try JSONDecoder().decode(CtxModeViewDTO.self, from: ctxJSON)
+        XCTAssertTrue(ctx.nodeOK)
+        XCTAssertEqual(ctx.stats?.savedTokensEstimate, 90000)
+        XCTAssertEqual(ctx.stats?.days?.first?.date, "2026-12-09")
+        XCTAssertEqual(ctx.stats?.agents?["claude"]?.calls, 120)
+
+        let ompJSON = """
+        {
+          "omps": [
+            {
+              "id": "omp",
+              "name": "omp",
+              "dir": "/Users/test/.omp/plugins",
+              "cli": true,
+              "plugins": [
+                {"id": "context-mode", "version": "2.2.7", "marketplace": false, "linked": false, "on": true}
+              ]
+            }
+          ]
+        }
+        """.data(using: .utf8)!
+
+        let omp = try JSONDecoder().decode(OmpPluginsViewDTO.self, from: ompJSON)
+        XCTAssertEqual(omp.omps.first?.plugins.first?.id, "context-mode")
+        XCTAssertEqual(omp.omps.first?.plugins.first?.on, true)
+
+        XCTAssertEqual(MagpieIconView.resolveAssetName(for: "wox", name: "Wox"), "wox")
+        XCTAssertEqual(MagpieIconView.resolveAssetName(for: "paseo", name: "Paseo"), "paseo")
+    }
 }

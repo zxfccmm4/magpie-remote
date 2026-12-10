@@ -142,6 +142,18 @@ final class GroupsViewModel {
         }
     }
 
+    /// 实时试算预览：不修改任何状态，返回按当前策略下一条请求将去往的成员与账号顺序。
+    func planGroup(
+        client: MagpieAPIClient,
+        request: GroupSaveRequest
+    ) async -> GroupPlanDTO? {
+        try? await client.send(
+            .post("/api/groups/plan", body: GroupPlanRequest(group: request)),
+            as: GroupPlanDTO.self,
+            timeout: 20
+        )
+    }
+
     func loadHistory(client: MagpieAPIClient, id: String) async -> [GroupVersionDTO] {
         do {
             let res: GroupHistoryResponseDTO = try await client.send(
@@ -167,6 +179,19 @@ final class GroupsViewModel {
         } catch {
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
             return false
+        }
+    }
+
+    func setGroupTokens(client: MagpieAPIClient, on: Bool) async -> SettingsDTO? {
+        struct Body: Encodable { let on: Bool }
+        do {
+            return try await client.send(
+                try Endpoint.post("/api/settings/group-tokens", body: Body(on: on)),
+                as: SettingsDTO.self
+            )
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return nil
         }
     }
 

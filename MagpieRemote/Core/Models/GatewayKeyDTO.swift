@@ -8,6 +8,7 @@ struct GatewayKeyDTO: Codable, Sendable, Identifiable, Hashable {
     var off: Bool?
     var admin: String?
     var models: [String]?
+    var aliases: [String: String]?
     var accounts: [String]?
     var mcp: [String]?
     var readOnly: Bool?

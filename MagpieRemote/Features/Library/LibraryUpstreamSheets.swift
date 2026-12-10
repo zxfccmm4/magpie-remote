@@ -887,8 +887,10 @@ struct LibraryShareMarketSheet: View {
                     .labelsHidden()
 
                     Picker("", selection: $sort) {
-                        Text(String(localized: "热门")).tag("top")
-                        Text(String(localized: "最新")).tag("new")
+                        Text(String(localized: "最多使用")).tag("top")
+                        Text(String(localized: "本周最热")).tag("hot")
+                        Text(String(localized: "最多点赞")).tag("liked")
+                        Text(String(localized: "最新发布")).tag("new")
                     }
                     .pickerStyle(.menu)
                     .labelsHidden()

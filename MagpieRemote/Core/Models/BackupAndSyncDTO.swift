@@ -282,6 +282,27 @@ struct SearchVendorDTO: Codable, Sendable, Identifiable, Hashable {
     var noKey: Bool?
 }
 
+/// `POST /api/pipelines/check` 响应体（含单条 Search API 测试）。
+struct PipelineCheckResultDTO: Codable, Sendable, Hashable {
+    var kind: String
+    var ok: Bool
+    var unset: Bool?
+    var model: String?
+    var status: Int?
+    var ms: Int64
+    var error: String?
+    var searches: [SearchCheckItemDTO]?
+}
+
+struct SearchCheckItemDTO: Codable, Sendable, Identifiable, Hashable {
+    var name: String
+    var ok: Bool
+    var ms: Int64
+    var error: String?
+
+    var id: String { name }
+}
+
 struct SearchChoiceDTO: Codable, Sendable, Identifiable, Hashable {
     var id: String
     var name: String

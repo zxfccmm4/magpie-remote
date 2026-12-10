@@ -15,6 +15,7 @@ struct GatewayView: View {
     @State private var secretReveal: SecretReveal?
     @State private var limitTarget: GatewayLimitTarget?
     @State private var mcpTargetKeyID: String?
+    @State private var aliasesTargetKeyID: String?
     @State private var selectedCall: GatewayCallDTO?
     @State private var connectFlavor = "openai"
     @State private var connectModel = ""
@@ -104,6 +105,8 @@ struct GatewayView: View {
                                     }
                                 }, onMCP: {
                                     mcpTargetKeyID = key.id
+                                }, onAliases: {
+                                    aliasesTargetKeyID = key.id
                                 }, onDelete: {
                                     if let client = app.client {
                                         Task { _ = await viewModel.delete(client: client, id: key.id) }
@@ -179,6 +182,14 @@ struct GatewayView: View {
             )) {
                 if let keyID = mcpTargetKeyID {
                     GatewayKeyMCPPickerSheet(keyID: keyID, viewModel: viewModel)
+                }
+            }
+            .sheet(isPresented: Binding(
+                get: { aliasesTargetKeyID != nil },
+                set: { if !$0 { aliasesTargetKeyID = nil } }
+            )) {
+                if let keyID = aliasesTargetKeyID {
+                    GatewayKeyAliasesSheet(keyID: keyID, viewModel: viewModel)
                 }
             }
             .overlay {
@@ -1559,6 +1570,7 @@ private struct GatewayKeyCard: View {
     let onRouting: (String) -> Void
     let onMemory: (Bool) -> Void
     let onMCP: () -> Void
+    let onAliases: () -> Void
     let onDelete: () -> Void
 
     var body: some View {
@@ -1699,6 +1711,19 @@ private struct GatewayKeyCard: View {
                         }
                         .buttonStyle(.plain)
                     }
+
+                    if let aliases = key.aliases, !aliases.isEmpty {
+                        Button(action: onAliases) {
+                            Text(String(localized: "别名 \(aliases.count)"))
+                                .font(.system(size: 9, weight: .medium))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(MagpieTheme.purple.opacity(0.14))
+                                .foregroundStyle(MagpieTheme.purple)
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
 
@@ -1752,6 +1777,10 @@ private struct GatewayKeyCard: View {
 
                 Button(action: onMCP) {
                     Label(String(localized: "MCP 工具权限…"), systemImage: "server.rack")
+                }
+
+                Button(action: onAliases) {
+                    Label(String(localized: "模型名称别名…"), systemImage: "tag")
                 }
             }
             Button(action: onRotate) {

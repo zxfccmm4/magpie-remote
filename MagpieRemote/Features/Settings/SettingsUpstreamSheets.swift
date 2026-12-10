@@ -9,6 +9,7 @@ struct SettingsHelperModelsSheet: View {
     @Bindable var viewModel: SettingsViewModel
 
     @State private var contextCapDraft = ""
+    @State private var fallbackFontDraft = ""
 
     private var st: SettingsDTO? {
         viewModel.settings ?? app.state?.settings
@@ -91,6 +92,30 @@ struct SettingsHelperModelsSheet: View {
                             Task { _ = await viewModel.setSavings(client: client, on: on) }
                         }
                     ))
+                    Toggle(String(localized: "路由组卡片显示 Tokens 行"), isOn: Binding(
+                        get: { !(st?.noGroupTokens ?? false) },
+                        set: { on in
+                            guard let client = app.client else { return }
+                            Task {
+                                if await viewModel.setGroupTokens(client: client, on: on),
+                                   let updated = viewModel.settings {
+                                    app.syncSettings(updated)
+                                }
+                            }
+                        }
+                    ))
+                    Toggle(String(localized: "打开 magpie 时显示主窗口"), isOn: Binding(
+                        get: { !(st?.openInTray ?? false) },
+                        set: { on in
+                            guard let client = app.client else { return }
+                            Task {
+                                if await viewModel.setOpenWindow(client: client, on: on),
+                                   let updated = viewModel.settings {
+                                    app.syncSettings(updated)
+                                }
+                            }
+                        }
+                    ))
                     Toggle(String(localized: "更新后跳过自动弹出更新说明"), isOn: Binding(
                         get: { st?.noWhatsNew ?? false },
                         set: { updateSetting("noWhatsNew", $0) }
@@ -148,6 +173,18 @@ struct SettingsHelperModelsSheet: View {
                             Task { _ = await viewModel.setContextCapAll(client: client, all: all) }
                         }
                     ))
+
+                    HStack {
+                        TextField(String(localized: "回退字体名称（Fallback Font）"), text: $fallbackFontDraft)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        Button(String(localized: "应用")) {
+                            let val = fallbackFontDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                            updateSetting("fallbackFont", val)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
                 } header: {
                     Text(String(localized: "命名与上下文上限"))
                 }
@@ -163,6 +200,7 @@ struct SettingsHelperModelsSheet: View {
                 if let cap = st?.contextCap, cap > 0 {
                     contextCapDraft = "\(cap)"
                 }
+                fallbackFontDraft = st?.fallbackFont ?? ""
             }
         }
     }
@@ -724,6 +762,8 @@ struct SettingsSearchAndCheckinSheet: View {
 
     @State private var checkinAtDraft = ""
     @State private var notice: String?
+    @State private var testingSearchVendor: String?
+    @State private var searchTestResults: [String: PipelineCheckResultDTO] = [:]
 
     private var st: SettingsDTO? { viewModel.settings ?? app.state?.settings }
 
@@ -767,19 +807,54 @@ struct SettingsSearchAndCheckinSheet: View {
 
                     if let apis = st?.searchAPIs, !apis.isEmpty {
                         ForEach(apis) { api in
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(api.name).font(.subheadline.weight(.medium))
-                                    if let key = api.key, !key.isEmpty {
-                                        Text(key).font(.caption2.monospaced()).foregroundStyle(MagpieTheme.textMuted)
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(api.name).font(.subheadline.weight(.medium))
+                                        if let key = api.key, !key.isEmpty {
+                                            Text(key).font(.caption2.monospaced()).foregroundStyle(MagpieTheme.textMuted)
+                                        }
+                                    }
+                                    Spacer()
+                                    MagpieStatusChip(
+                                        text: api.off == true ? String(localized: "已停用") : (api.ready == true ? String(localized: "就绪") : String(localized: "未配置")),
+                                        color: api.off == true ? MagpieTheme.amber : (api.ready == true ? MagpieTheme.green : MagpieTheme.textMuted)
+                                    )
+                                    Button {
+                                        guard let client = app.client else { return }
+                                        testingSearchVendor = api.vendor
+                                        Task {
+                                            defer { testingSearchVendor = nil }
+                                            if let res = await viewModel.checkSearchAPI(client: client, vendor: api.vendor) {
+                                                searchTestResults[api.vendor] = res
+                                            }
+                                        }
+                                    } label: {
+                                        if testingSearchVendor == api.vendor {
+                                            ProgressView().controlSize(.small)
+                                        } else {
+                                            Text(String(localized: "测试"))
+                                                .font(.caption.weight(.semibold))
+                                        }
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.small)
+                                    .disabled(testingSearchVendor != nil)
+                                }
+                                if let res = searchTestResults[api.vendor] {
+                                    if res.ok {
+                                        Text(String(localized: "已响应 · \(res.ms) ms"))
+                                            .font(.caption2)
+                                            .foregroundStyle(MagpieTheme.green)
+                                    } else {
+                                        Text(res.error ?? String(localized: "测试失败"))
+                                            .font(.caption2)
+                                            .foregroundStyle(MagpieTheme.red)
+                                            .fixedSize(horizontal: false, vertical: true)
                                     }
                                 }
-                                Spacer()
-                                MagpieStatusChip(
-                                    text: api.off == true ? String(localized: "已停用") : (api.ready == true ? String(localized: "就绪") : String(localized: "未配置")),
-                                    color: api.off == true ? MagpieTheme.amber : (api.ready == true ? MagpieTheme.green : MagpieTheme.textMuted)
-                                )
                             }
+                            .padding(.vertical, 2)
                         }
                     }
                 } header: {

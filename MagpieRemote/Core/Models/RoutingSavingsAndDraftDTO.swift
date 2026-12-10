@@ -112,11 +112,13 @@ struct ProofPriceDTO: Codable, Sendable, Hashable {
     var output: Double
     var cacheRead: Double
     var cacheWrite: Double
+    var cacheWrite1h: Double?
 
     enum CodingKeys: String, CodingKey {
         case input, output
         case cacheRead = "cache_read"
         case cacheWrite = "cache_write"
+        case cacheWrite1h = "cache_write_1h"
     }
 }
 
@@ -130,6 +132,7 @@ struct ProofMemberDTO: Codable, Sendable, Identifiable, Hashable {
     var outputTokens: Int
     var cacheRead: Int
     var cacheWrite: Int
+    var cacheWrite1h: Int?
     var cost: Double
     var alone: Double
     var price: ProofPriceDTO?
@@ -144,6 +147,7 @@ struct ProofMemberDTO: Codable, Sendable, Identifiable, Hashable {
         case outputTokens = "out"
         case cacheRead = "cache_read"
         case cacheWrite = "cache_write"
+        case cacheWrite1h = "cache_write_1h"
         case cost, alone, price
     }
 
@@ -158,6 +162,7 @@ struct ProofMemberDTO: Codable, Sendable, Identifiable, Hashable {
         self.outputTokens = (try? c.decode(Int.self, forKey: .outputTokens)) ?? 0
         self.cacheRead = (try? c.decode(Int.self, forKey: .cacheRead)) ?? 0
         self.cacheWrite = (try? c.decode(Int.self, forKey: .cacheWrite)) ?? 0
+        self.cacheWrite1h = try? c.decodeIfPresent(Int.self, forKey: .cacheWrite1h)
         self.cost = (try? c.decode(Double.self, forKey: .cost)) ?? 0
         self.alone = (try? c.decode(Double.self, forKey: .alone)) ?? 0
         self.price = try? c.decodeIfPresent(ProofPriceDTO.self, forKey: .price)
@@ -171,6 +176,10 @@ struct ProofCallDTO: Codable, Sendable, Identifiable, Hashable {
     var name: String?
     var inputTokens: Int?
     var outputTokens: Int?
+    var cacheRead: Int?
+    var cacheWrite: Int?
+    var cacheWrite1h: Int?
+    var priced: Bool?
     var cost: Double?
     var alone: Double?
 
@@ -181,6 +190,10 @@ struct ProofCallDTO: Codable, Sendable, Identifiable, Hashable {
         case time, agent, member, name
         case inputTokens = "in"
         case outputTokens = "out"
+        case cacheRead = "cache_read"
+        case cacheWrite = "cache_write"
+        case cacheWrite1h = "cache_write_1h"
+        case priced
         case cost, alone
     }
 }
@@ -333,5 +346,146 @@ struct GroupVersionDTO: Codable, Sendable, Identifiable, Hashable {
         case "removed": return String(localized: "已删除")
         default: return kind
         }
+    }
+}
+
+// MARK: - 路由组实时试算预览（POST /api/groups/plan）
+
+struct GroupPlanRequest: Encodable, Sendable {
+    var group: GroupSaveRequest
+}
+
+struct GroupPlanDTO: Codable, Sendable, Hashable {
+    var routing: String
+    var depends: String?
+    var rows: [GroupPlanRowDTO]
+    var out: [GroupPlanRowDTO]?
+
+    init(routing: String = "", depends: String? = nil, rows: [GroupPlanRowDTO] = [], out: [GroupPlanRowDTO]? = nil) {
+        self.routing = routing
+        self.depends = depends
+        self.rows = rows
+        self.out = out
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.routing = (try? c.decodeIfPresent(String.self, forKey: .routing)) ?? ""
+        self.depends = try? c.decodeIfPresent(String.self, forKey: .depends)
+        self.rows = (try? c.decodeIfPresent([GroupPlanRowDTO].self, forKey: .rows)) ?? []
+        self.out = try? c.decodeIfPresent([GroupPlanRowDTO].self, forKey: .out)
+    }
+}
+
+struct GroupPlanSeatPriceDTO: Codable, Sendable, Hashable {
+    var input: Double?
+    var output: Double?
+}
+
+struct GroupPlanRestDTO: Codable, Sendable, Hashable {
+    var until: String?
+    var why: String?
+}
+
+struct GroupPlanRowDTO: Codable, Sendable, Identifiable, Hashable {
+    var rawID: String?
+    var provider: String?
+    var name: String?
+    var icon: String?
+    var who: String?
+    var user: String?
+    var kind: String?
+    var model: String?
+    var fixed: String?
+    var fast: Bool?
+    var ultra: Bool?
+    var routing: String?
+    var known: Bool?
+    var used: Double?
+    var amount: Double?
+    var limit: Double?
+    var unit: String?
+    var balance: Double?
+    var renews: [String]?
+    var pace: Double?
+    var due: String?
+    var tokens: Double?
+    var free: Bool?
+    var expires: String?
+    var lateTtft: Double?
+    var lateTps: Double?
+    var price: GroupPlanSeatPriceDTO?
+    var context: Int?
+    var turn: Bool?
+    var rest: GroupPlanRestDTO?
+    var capped: Int?
+    var pastCap: Bool?
+    var noCredits: Bool?
+    var unread: String?
+    var member: String?
+    var share: Double?
+    var paused: Bool?
+
+    var id: String {
+        "\(member ?? "")|\(provider ?? "")|\(who ?? "")|\(model ?? "")|\(rawID ?? "")"
+    }
+
+    var displayProvider: String {
+        (name?.isEmpty == false) ? name! : (provider ?? "—")
+    }
+
+    var displaySeat: String {
+        if let user, !user.isEmpty { return user }
+        if let who, !who.isEmpty { return who }
+        return model ?? member ?? "—"
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case rawID = "id"
+        case provider, name, icon, who, user, kind, model, fixed, fast, ultra, routing, known
+        case used, amount, limit, unit, balance, renews, pace, due, tokens, free, expires
+        case lateTtft, lateTps, price, context, turn, rest, capped, pastCap, noCredits, unread
+        case member, share, paused
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.rawID = try? c.decodeIfPresent(String.self, forKey: .rawID)
+        self.provider = try? c.decodeIfPresent(String.self, forKey: .provider)
+        self.name = try? c.decodeIfPresent(String.self, forKey: .name)
+        self.icon = try? c.decodeIfPresent(String.self, forKey: .icon)
+        self.who = try? c.decodeIfPresent(String.self, forKey: .who)
+        self.user = try? c.decodeIfPresent(String.self, forKey: .user)
+        self.kind = try? c.decodeIfPresent(String.self, forKey: .kind)
+        self.model = try? c.decodeIfPresent(String.self, forKey: .model)
+        self.fixed = try? c.decodeIfPresent(String.self, forKey: .fixed)
+        self.fast = try? c.decodeIfPresent(Bool.self, forKey: .fast)
+        self.ultra = try? c.decodeIfPresent(Bool.self, forKey: .ultra)
+        self.routing = try? c.decodeIfPresent(String.self, forKey: .routing)
+        self.known = try? c.decodeIfPresent(Bool.self, forKey: .known)
+        self.used = try? c.decodeIfPresent(Double.self, forKey: .used)
+        self.amount = try? c.decodeIfPresent(Double.self, forKey: .amount)
+        self.limit = try? c.decodeIfPresent(Double.self, forKey: .limit)
+        self.unit = try? c.decodeIfPresent(String.self, forKey: .unit)
+        self.balance = try? c.decodeIfPresent(Double.self, forKey: .balance)
+        self.renews = try? c.decodeIfPresent([String].self, forKey: .renews)
+        self.pace = try? c.decodeIfPresent(Double.self, forKey: .pace)
+        self.due = try? c.decodeIfPresent(String.self, forKey: .due)
+        self.tokens = try? c.decodeIfPresent(Double.self, forKey: .tokens)
+        self.free = try? c.decodeIfPresent(Bool.self, forKey: .free)
+        self.expires = try? c.decodeIfPresent(String.self, forKey: .expires)
+        self.lateTtft = try? c.decodeIfPresent(Double.self, forKey: .lateTtft)
+        self.lateTps = try? c.decodeIfPresent(Double.self, forKey: .lateTps)
+        self.price = try? c.decodeIfPresent(GroupPlanSeatPriceDTO.self, forKey: .price)
+        self.context = try? c.decodeIfPresent(Int.self, forKey: .context)
+        self.turn = try? c.decodeIfPresent(Bool.self, forKey: .turn)
+        self.rest = try? c.decodeIfPresent(GroupPlanRestDTO.self, forKey: .rest)
+        self.capped = try? c.decodeIfPresent(Int.self, forKey: .capped)
+        self.pastCap = try? c.decodeIfPresent(Bool.self, forKey: .pastCap)
+        self.noCredits = try? c.decodeIfPresent(Bool.self, forKey: .noCredits)
+        self.unread = try? c.decodeIfPresent(String.self, forKey: .unread)
+        self.member = try? c.decodeIfPresent(String.self, forKey: .member)
+        self.share = try? c.decodeIfPresent(Double.self, forKey: .share)
+        self.paused = try? c.decodeIfPresent(Bool.self, forKey: .paused)
     }
 }

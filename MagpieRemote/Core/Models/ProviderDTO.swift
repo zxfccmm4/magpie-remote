@@ -211,6 +211,7 @@ struct ProviderDTO: Codable, Sendable, Identifiable, Hashable {
     var connectAgents: Bool?
     var libraryShared: Bool?
     var addresses: [String]?
+    var takesAddresses: Bool?
     /// 媒体生成端点与接口风格（`""` 自动 / `"openai"` / `"ark"`）。
     var mediaURL: String?
     var mediaAPI: String?

@@ -217,6 +217,23 @@ struct RoutingSavingsProofSheet: View {
                         LabeledContent(String(localized: "基准花费（全程最贵成员）"), value: app.currency.formatSummary(proof.alone))
                         LabeledContent(String(localized: "基准成员"), value: proof.memberName ?? proof.member)
                         LabeledContent(String(localized: "已定价调用"), value: "\(proof.calls)")
+                        if let price = proof.price {
+                            let cw1h = price.cacheWrite1h ?? price.cacheWrite
+                            let has1h = (proof.price?.cacheWrite1h != nil && abs(cw1h - price.cacheWrite) > 0.0001)
+                                || proof.members.contains { ($0.cacheWrite1h ?? 0) > 0 }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(String(localized: "基准单价（每 1M tokens）"))
+                                    .font(.caption)
+                                    .foregroundStyle(MagpieTheme.textMuted)
+                                Text(
+                                    has1h
+                                        ? String(localized: "输入 \(app.currency.formatSummary(price.input)) · 输出 \(app.currency.formatSummary(price.output)) · 缓存读 \(app.currency.formatSummary(price.cacheRead)) · 5m 写 \(app.currency.formatSummary(price.cacheWrite)) · 1h 写 \(app.currency.formatSummary(cw1h))")
+                                        : String(localized: "输入 \(app.currency.formatSummary(price.input)) · 输出 \(app.currency.formatSummary(price.output)) · 缓存读 \(app.currency.formatSummary(price.cacheRead)) · 缓存写 \(app.currency.formatSummary(price.cacheWrite))")
+                                )
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(MagpieTheme.textSecondary)
+                            }
+                        }
                     } header: {
                         Text(String(localized: "分账总览"))
                     }
@@ -239,6 +256,11 @@ struct RoutingSavingsProofSheet: View {
                                             .foregroundStyle(MagpieTheme.textMuted)
                                         Spacer()
                                         Text("In \(UsageDTO.formatTokens(m.inputTokens)) / Out \(UsageDTO.formatTokens(m.outputTokens))")
+                                            .font(.system(size: 10, design: .monospaced))
+                                            .foregroundStyle(MagpieTheme.textMuted)
+                                    }
+                                    if let cw1h = m.cacheWrite1h, cw1h > 0 {
+                                        Text(String(localized: "1h 缓存写入 \(UsageDTO.formatTokens(cw1h))"))
                                             .font(.system(size: 10, design: .monospaced))
                                             .foregroundStyle(MagpieTheme.textMuted)
                                     }
@@ -710,6 +732,155 @@ struct GroupReplaySummaryBlock: View {
             }
         }
         .padding(.vertical, 4)
+    }
+}
+
+// MARK: - 路由组实时试算预览块（POST /api/groups/plan）
+
+struct GroupPlanPreviewBlock: View {
+    let plan: GroupPlanDTO?
+    let isLoading: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(String(localized: "当前请求预计顺序"))
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(MagpieTheme.textMuted)
+                Spacer()
+                if isLoading {
+                    ProgressView().controlSize(.mini)
+                }
+            }
+
+            if let depends = plan?.depends, !depends.isEmpty {
+                Text(dependsHint(depends))
+                    .font(.caption2)
+                    .foregroundStyle(MagpieTheme.accent)
+            }
+
+            if let rows = plan?.rows, !rows.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { idx, row in
+                        planRowView(index: idx + 1, row: row, isOut: false)
+                        if idx < rows.count - 1 {
+                            Divider().background(MagpieTheme.borderSubtle)
+                        }
+                    }
+                }
+                .background(MagpieTheme.cardSecondary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            } else if !isLoading {
+                Text(String(localized: "暂无可用候选，请先添加成员模型。"))
+                    .font(.caption2)
+                    .foregroundStyle(MagpieTheme.textMuted)
+            }
+
+            if let out = plan?.out, !out.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(String(localized: "当前暂不参与"))
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(MagpieTheme.textMuted)
+                    VStack(spacing: 0) {
+                        ForEach(Array(out.enumerated()), id: \.element.id) { idx, row in
+                            planRowView(index: nil, row: row, isOut: true)
+                            if idx < out.count - 1 {
+                                Divider().background(MagpieTheme.borderSubtle)
+                            }
+                        }
+                    }
+                    .background(MagpieTheme.cardSecondary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+            }
+        }
+    }
+
+    private func planRowView(index: Int?, row: GroupPlanRowDTO, isOut: Bool) -> some View {
+        HStack(spacing: 8) {
+            if let index {
+                Text("\(index)")
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .foregroundStyle(index == 1 ? MagpieTheme.accent : MagpieTheme.textMuted)
+                    .frame(width: 18, height: 18)
+                    .background(index == 1 ? MagpieTheme.accentSoft : MagpieTheme.pill, in: Circle())
+            } else {
+                Image(systemName: "pause.circle")
+                    .font(.system(size: 12))
+                    .foregroundStyle(MagpieTheme.textMuted)
+            }
+
+            MagpieIconView(icon: row.icon ?? row.provider, name: row.displayProvider, size: 20, cornerRadius: 5)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text("\(row.displayProvider) · \(row.displaySeat)")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(isOut ? MagpieTheme.textMuted : MagpieTheme.textPrimary)
+                    .lineLimit(1)
+                if let model = row.model, !model.isEmpty {
+                    Text(model)
+                        .font(.system(size: 9.5, design: .monospaced))
+                        .foregroundStyle(MagpieTheme.textMuted)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer(minLength: 4)
+
+            if let reason = rowReason(row, isOut: isOut) {
+                Text(reason)
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(isOut ? MagpieTheme.amber : MagpieTheme.textSecondary)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
+    }
+
+    private func dependsHint(_ depends: String) -> String {
+        switch depends {
+        case "fit": return String(localized: "实际顺序随每次请求的上下文长度变化")
+        case "manual": return String(localized: "每条请求固定发往手动指定的成员")
+        case "plugin": return String(localized: "实际顺序由路由插件在每次请求时决定")
+        default: return depends
+        }
+    }
+
+    private func rowReason(_ row: GroupPlanRowDTO, isOut: Bool) -> String? {
+        if row.paused == true { return String(localized: "已暂停") }
+        if let rest = row.rest, rest.until != nil || (rest.why?.isEmpty == false) {
+            return rest.why?.isEmpty == false ? rest.why : String(localized: "冷却中")
+        }
+        if row.pastCap == true || (row.capped ?? 0) > 0 { return String(localized: "已达额度上限") }
+        if row.noCredits == true { return String(localized: "余额不足") }
+        if let unread = row.unread, !unread.isEmpty { return String(localized: "未读取额度") }
+        if isOut { return String(localized: "暂不可用") }
+
+        if let share = row.share, share > 0 {
+            return String(format: "%.0f%%", share * 100)
+        }
+        if row.turn == true {
+            return String(localized: "下一轮")
+        }
+        if let ttft = row.lateTtft, ttft > 0 {
+            if let tps = row.lateTps, tps > 0 {
+                return String(format: "%.0fms · %.0f tok/s", ttft, tps)
+            }
+            return String(format: "%.0fms", ttft)
+        }
+        if let price = row.price, let inp = price.input, let out = price.output {
+            return String(format: "$%.2f / $%.2f", inp, out)
+        }
+        if let ctx = row.context, ctx > 0, plan?.routing == "fit" {
+            return UsageDTO.formatTokens(ctx)
+        }
+        if row.known == true, let used = row.used {
+            let pct = used <= 1.0 ? used * 100.0 : used
+            return String(localized: "已用 \(Int(pct.rounded()))%")
+        }
+        if row.free == true {
+            return String(localized: "免费")
+        }
+        return nil
     }
 }
 
