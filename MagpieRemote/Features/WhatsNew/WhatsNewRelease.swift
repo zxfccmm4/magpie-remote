@@ -122,6 +122,52 @@ enum WhatsNewCatalog {
     static func allReleases() -> [WhatsNewRelease] {
         [
             WhatsNewRelease(
+                version: "0.4.0",
+                releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.4.0")!,
+                features: [
+                    WhatsNewFeature(
+                        id: "0.4.0-providers-smart-controls",
+                        symbolName: "wand.and.stars",
+                        accentColor: .indigo,
+                        title: String(localized: "供应商正则分组、定时停用与多密钥测试"),
+                        summary: String(localized: "支持按正则表达式自动归类供应商并保留手动移出，新增定时停用自动恢复、添加前预测试模型与多密钥逐一排查。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.4.0-providers-quota-balance",
+                        symbolName: "gauge.with.dots.needle.67percent",
+                        accentColor: .green,
+                        title: String(localized: "小数配额上限、Claude 独立账号与手动余额"),
+                        summary: String(localized: "账号与窗口上限支持 0.1%–99.9% 精细控制；支持 Claude 账号与本机隔离、密钥手动余额自动扣减、余额查询覆盖与 DeepSeek 原生网页抓取。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.4.0-agents-groups-pricing",
+                        symbolName: "square.stack.3d.up.fill",
+                        accentColor: .teal,
+                        title: String(localized: "多目录 Claude Code、路由组对外 ID 与参考价计价"),
+                        summary: String(localized: "支持一键创建独立 ~/.claude-* 实例与字段说明提示，路由组可自定义对外展示 ID（Listed as），模型定价支持按已知模型参考价计费。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.4.0-settings-backup-context",
+                        symbolName: "externaldrive.badge.checkmark",
+                        accentColor: .orange,
+                        title: String(localized: "长对话三态窗口与单机订阅登录迁移"),
+                        summary: String(localized: "全局及按 Agent 支持按阈值压缩、默认窗口与完整窗口三态切换；备份导出可选迁出单机订阅令牌并在导入导出时清晰提示。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.4.0-library-usage-parity",
+                        symbolName: "folder.badge.gearshape",
+                        accentColor: .purple,
+                        title: String(localized: "项目级技能管理、Hook 分发纳管与用量预警"),
+                        summary: String(localized: "技能市场支持直接安装到指定项目并按项目配置，纳管 Hook 时可同步分发至其他兼容 Agent；用量页新增纯钱包额度显示、低缓存命中标红与调用方重命名。"),
+                        platform: .all
+                    ),
+                ]
+            ),
+            WhatsNewRelease(
                 version: "0.3.0",
                 releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.3.0")!,
                 features: [
