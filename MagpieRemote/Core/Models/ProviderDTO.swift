@@ -171,6 +171,8 @@ struct ProviderDTO: Codable, Sendable, Identifiable, Hashable {
     var keysUrl: String?
     var baseAPI: String?
     var off: Bool?
+    /// 临时停用的自动恢复时间（RFC3339 UTC，为空表示手动开关）。
+    var offUntil: String?
     var models: [ProviderModelDTO]?
     var keyList: [KeyItemDTO]?
     var chosen: [String]?
@@ -202,6 +204,8 @@ struct ProviderDTO: Codable, Sendable, Identifiable, Hashable {
     var transcribeIds: [String]?
     var speechIds: [String]?
     var audioNames: [String: String]?
+    /// 被取消勾选的嵌入 / 重排 / 语音类 API 模型 ID（与 `hiddenApiModels` 对应）。
+    var hiddenApiModels: [String]?
     var apiModels: Bool?
     /// Claude 订阅账号的出口地区检测结果。
     var egress: EgressResultDTO?
@@ -261,6 +265,12 @@ struct ProviderDTO: Codable, Sendable, Identifiable, Hashable {
     var balancePath: String?
     var balanceMethod: String?
     var balanceToken: BalanceTokenDTO?
+    /// 中转站 / 合作伙伴预设是否支持自定义或修正余额查询（`provider.TakesBalanceQuery`）。
+    var balanceQuery: Bool?
+    var balanceFound: String?
+    var balanceFoundField: String?
+    var balanceProbe: Bool?
+    var balanceUndetected: Bool?
     var takesOwnBalance: Bool?
     var decidesAPIKind: Bool?
     var takesListOff: Bool?
@@ -272,12 +282,14 @@ struct ProviderDTO: Codable, Sendable, Identifiable, Hashable {
     var keepLogin: Bool?
     var keepLoginAs: String?
     var switchOnly: Bool?
+    /// Claude 订阅账号与本机 Claude Code 登录完全隔离（`Provider.Isolated`）。
+    var isolated: Bool?
     var restartApp: Bool?
     /// 用户为模型设置的上下文窗口与回复上限（按模型 id，"*" 表示全部）。
     var contexts: [String: Int]?
     var outputs: [String: Int]?
-    /// 每个订阅账号的上限、权重与并发（按账号小写名 / Key id）。
-    var accountCaps: [String: Int]?
+    /// 每个订阅账号的上限（0.1–99.9%，支持 1 位小数）、权重与并发（按账号小写名 / Key id）。
+    var accountCaps: [String: Double]?
     var accountWeights: [String: Int]?
     var accountConcurrency: [String: Int]?
     /// API Key 提供商按日 / 周 / 月的花费预算（#1410）。
@@ -294,12 +306,15 @@ struct ProviderDTO: Codable, Sendable, Identifiable, Hashable {
     var billingKind: String?
     var imageFilesOff: Bool?
     var takesImageFiles: Bool?
+    /// DeepSeek 官方 Anthropic API 原生搜索附带网页抓取（`Provider.NativeFetch`）。
+    var nativeFetch: Bool?
+    var takesNativeFetch: Bool?
     var upstreamProviders: Bool?
-    /// 账号级别名、代理、专属模型、窗口上限、冷却状态。
+    /// 账号级别名、代理、专属模型、窗口上限（0.1–99.9%，100 为窗口不限）、冷却状态。
     var accountNames: [String: String]?
     var accountProxies: [String: String]?
     var accountModels: [String: [String]]?
-    var accountWindowCaps: [String: [String: Int]]?
+    var accountWindowCaps: [String: [String: Double]]?
     var accountWindowAmounts: [String: [String: Double]]?
     var accountRests: [String: [KeyRestDTO]]?
     /// 远端自指、仅本机同步、上限行为、列表拉取错误与时间。
@@ -431,12 +446,15 @@ struct ProviderDTO: Codable, Sendable, Identifiable, Hashable {
         var masked: String?
         var active: Bool?
         var on: Bool?
+        var offUntil: String?
         var protocolName: String?
         var plan: String?
         var weight: Int?
         var rest: KeyRestDTO?
         var rests: [KeyRestDTO]?
+        var usageCap: Bool?
         var capHeld: KeyCapStateDTO?
+        var balance: KeyBalanceEstimateDTO?
         var balanceAuth: KeyBalanceAuthInfoDTO?
 
         var displayName: String {
@@ -456,10 +474,24 @@ struct ProviderDTO: Codable, Sendable, Identifiable, Hashable {
         }
 
         enum CodingKeys: String, CodingKey {
-            case id, name, masked, active, on
+            case id, name, masked, active, on, offUntil
             case protocolName = "protocol"
-            case plan, weight, rest, rests, capHeld, balanceAuth
+            case plan, weight, rest, rests, usageCap, capHeld, balance, balanceAuth
         }
+    }
+
+    struct KeyBalanceEstimateDTO: Codable, Sendable, Hashable {
+        var set: Double
+        var at: String?
+        var spent: Double?
+        var spentUnknown: Bool?
+        var currency: String?
+        var rate: Double?
+        var left: Double?
+        var from: String?
+
+        var isCNY: Bool { currency?.lowercased() == "cny" }
+        var symbol: String { isCNY ? "¥" : "$" }
     }
 
     struct KeyCapStateDTO: Codable, Sendable, Hashable {
@@ -743,14 +775,31 @@ struct ProviderGroupDTO: Codable, Sendable, Identifiable, Hashable {
     var name: String
     var members: [String]
     var folded: Bool?
+    /// 按名称或 ID 自动归类的正则表达式（不区分大小写，最多 200 字）。
+    var match: String?
+    /// 从按名称自动归类组中手动移出的 Provider ID 列表。
+    var out: [String]?
 
     var isFolded: Bool { folded ?? false }
 
-    init(id: String, name: String, members: [String] = [], folded: Bool? = nil) {
+    var trimmedMatch: String {
+        (match ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    init(
+        id: String,
+        name: String,
+        members: [String] = [],
+        folded: Bool? = nil,
+        match: String? = nil,
+        out: [String]? = nil
+    ) {
         self.id = id
         self.name = name
         self.members = members
         self.folded = folded
+        self.match = match
+        self.out = out
     }
 
     init(from decoder: Decoder) throws {
@@ -759,6 +808,109 @@ struct ProviderGroupDTO: Codable, Sendable, Identifiable, Hashable {
         self.name = (try? c.decode(String.self, forKey: .name)) ?? ""
         self.members = (try? c.decode([String].self, forKey: .members)) ?? []
         self.folded = try? c.decodeIfPresent(Bool.self, forKey: .folded)
+        self.match = try? c.decodeIfPresent(String.self, forKey: .match)
+        self.out = try? c.decodeIfPresent([String].self, forKey: .out)
+    }
+
+    static func isValidRegex(_ pattern: String) -> Bool {
+        let trimmed = pattern.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return true }
+        guard trimmed.count <= 200 else { return false }
+        return (try? NSRegularExpression(pattern: trimmed, options: [.caseInsensitive])) != nil
+    }
+
+    func matches(providerID: String, name: String) -> Bool {
+        let pattern = trimmedMatch
+        guard !pattern.isEmpty,
+              let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+            return false
+        }
+        let idRange = NSRange(providerID.startIndex..<providerID.endIndex, in: providerID)
+        if regex.firstMatch(in: providerID, range: idRange) != nil { return true }
+        let nameRange = NSRange(name.startIndex..<name.endIndex, in: name)
+        return regex.firstMatch(in: name, range: nameRange) != nil
+    }
+
+    /// 对齐上游 `pvgroups.js`：先按显式 `members` 归位，未分组的 Provider 按顺序匹配首个命中 `match` 且不在 `out` 中的分组。
+    static func resolvedMembers(
+        groups: [ProviderGroupDTO],
+        providers: [ProviderDTO]
+    ) -> (byGroupID: [String: [ProviderDTO]], ungrouped: [ProviderDTO]) {
+        var explicitOwner: [String: String] = [:]
+        for g in groups {
+            for pid in g.members where explicitOwner[pid] == nil {
+                explicitOwner[pid] = g.id
+            }
+        }
+        let compiled: [(group: ProviderGroupDTO, regex: NSRegularExpression, outSet: Set<String>)] = groups.compactMap { g in
+            let pat = g.trimmedMatch
+            guard !pat.isEmpty,
+                  let regex = try? NSRegularExpression(pattern: pat, options: [.caseInsensitive]) else {
+                return nil
+            }
+            return (g, regex, Set(g.out ?? []))
+        }
+
+        var buckets: [String: [ProviderDTO]] = Dictionary(uniqueKeysWithValues: groups.map { ($0.id, []) })
+        var ungrouped: [ProviderDTO] = []
+
+        for p in providers {
+            if let owner = explicitOwner[p.id] {
+                buckets[owner, default: []].append(p)
+                continue
+            }
+            var matchedGroupID: String?
+            for entry in compiled where !entry.outSet.contains(p.id) {
+                let idRange = NSRange(p.id.startIndex..<p.id.endIndex, in: p.id)
+                let nameRange = NSRange(p.name.startIndex..<p.name.endIndex, in: p.name)
+                if entry.regex.firstMatch(in: p.id, range: idRange) != nil
+                    || entry.regex.firstMatch(in: p.name, range: nameRange) != nil {
+                    matchedGroupID = entry.group.id
+                    break
+                }
+            }
+            if let gid = matchedGroupID {
+                buckets[gid, default: []].append(p)
+            } else {
+                ungrouped.append(p)
+            }
+        }
+        return (buckets, ungrouped)
+    }
+}
+
+/// 账号 / 窗口配额上限的 0.1–99.9% 解析与格式化工具（对齐 `provider.ParseCap` / `FormatCap`）。
+enum ProviderCapFormat {
+    static func formatNumber(_ value: Double) -> String {
+        let rounded = (value * 10).rounded() / 10
+        if abs(rounded - rounded.rounded()) < 0.0001 {
+            return String(Int(rounded.rounded()))
+        }
+        return String(format: "%.1f", rounded)
+    }
+
+    static func formatPercent(_ value: Double) -> String {
+        "\(formatNumber(value))%"
+    }
+
+    /// 解析用户输入（支持 `,` 小数点与尾随 `%`）；允许 0.1–99.9 且最多 1 位小数，可选允许 `100`。
+    static func parse(_ raw: String, allowHundred: Bool = false) -> Double? {
+        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.hasSuffix("%") {
+            s.removeLast()
+            s = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        s = s.replacingOccurrences(of: ",", with: ".")
+        guard !s.isEmpty, let v = Double(s), v.isFinite else { return nil }
+        if allowHundred && abs(v - 100) < 0.00001 {
+            return 100
+        }
+        guard v >= 0.1 - 1e-9, v <= 99.9 + 1e-9 else { return nil }
+        let tenths = (v * 10).rounded()
+        guard abs(v * 10 - tenths) < 1e-6 else { return nil }
+        let clean = tenths / 10.0
+        guard clean >= 0.1, clean <= 99.9 else { return nil }
+        return clean
     }
 }
 
@@ -1005,8 +1157,11 @@ struct ProviderSaveRequest: Encodable, Sendable {
     var flex: Bool? = nil
     var streamOff: Bool? = nil
     var imageFilesOff: Bool? = nil
+    var nativeFetch: Bool? = nil
     var pinUpstream: Bool? = nil
     var countFree: Bool? = nil
+    var hiddenApiModels: [String]? = nil
+    var presetBalance: Bool? = nil
     var modelPrefs: [String: ProviderModelPrefDTO]? = nil
 
     enum CodingKeys: String, CodingKey {
@@ -1023,7 +1178,8 @@ struct ProviderSaveRequest: Encodable, Sendable {
         case keysUrl, website, fallback, vertex, copyOf, contexts, outputs
         case addresses, mediaURL, mediaAPI, firstToken, freeOnly, rateReadHours, keyRateFactors
         case accessKeyID, secretAccessKey, sessionToken, clearAccessKey, clearSessionToken
-        case flex, streamOff, imageFilesOff, pinUpstream, countFree, modelPrefs
+        case flex, streamOff, imageFilesOff, nativeFetch, pinUpstream, countFree
+        case hiddenApiModels, presetBalance, modelPrefs
     }
 
     /// 只发送编辑器里有确切值的键：nil 表示「沿用服务端原值」，
@@ -1100,8 +1256,11 @@ struct ProviderSaveRequest: Encodable, Sendable {
         try c.encodeIfPresent(flex, forKey: .flex)
         try c.encodeIfPresent(streamOff, forKey: .streamOff)
         try c.encodeIfPresent(imageFilesOff, forKey: .imageFilesOff)
+        try c.encodeIfPresent(nativeFetch, forKey: .nativeFetch)
         try c.encodeIfPresent(pinUpstream, forKey: .pinUpstream)
         try c.encodeIfPresent(countFree, forKey: .countFree)
+        try c.encodeIfPresent(hiddenApiModels, forKey: .hiddenApiModels)
+        try c.encodeIfPresent(presetBalance, forKey: .presetBalance)
         try c.encodeIfPresent(modelPrefs, forKey: .modelPrefs)
     }
 }
@@ -1120,6 +1279,8 @@ struct ProviderListResponseDTO: Codable, Sendable {
     var transcribeIds: [String]?
     var speechIds: [String]?
     var audioNames: [String: String]?
+    /// 被取消勾选的嵌入 / 重排 / 语音类 API 模型 ID（与 `hiddenApiModels` 对应）。
+    var hiddenApiModels: [String]?
     var apiModels: Bool?
 
     var retrievalCount: Int {
@@ -1231,13 +1392,33 @@ struct ProviderRefreshModelsResponseDTO: Codable, Sendable {
     var provider: ProviderDTO?
 }
 
-/// 模型级测试：`POST /api/provider/test` 带 `test: [...]`。
+/// 模型级测试：`POST /api/provider/test`（支持单模型/全模型、多 Key `every: true` 以及保存前 `new: true` 测试）。
 struct ProviderTestRequest: Encodable, Sendable {
-    var id: String
-    var account: String?
-    var test: [String]?
+    var id: String = ""
+    var account: String? = nil
+    var test: [String]? = nil
     /// 本次测试的名字，供 `/api/provider/teststop` 停止。
-    var run: String?
+    var run: String? = nil
+    /// 当有多个 API Key 启用时逐个测试每个 Key（`provider.TestEveryKey`）。
+    var every: Bool? = nil
+    /// 添加表单保存前直接测试（`new: true`，不写入 settings）。
+    var isNew: Bool? = nil
+    var name: String? = nil
+    var preset: String? = nil
+    var key: String? = nil
+    var chat: String? = nil
+    var responses: String? = nil
+    var anthropic: String? = nil
+    var gemini: String? = nil
+    var baseAPI: String? = nil
+    var proxy: String? = nil
+    var copyOf: String? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case id, account, test, run, every
+        case isNew = "new"
+        case name, preset, key, chat, responses, anthropic, gemini, baseAPI, proxy, copyOf
+    }
 }
 
 /// 余额查询：`POST /api/provider/balance`。
@@ -1293,18 +1474,31 @@ struct ProviderActionRequest: Encodable, Sendable {
 
 // MARK: - Provider 连通性测试
 /// `POST /api/provider/test` 的真实返回：
-/// `{ results: [{ protocol, ok, status, ms, model, error, queued, v1 }], provider }`。
+/// `{ results: [...], keys?: [{ id, name, results }], provider }`。
 struct ProviderTestResponseDTO: Codable, Sendable {
     var results: [ProviderTestResultDTO]
+    var keys: [ProviderKeyTestDTO]?
     var provider: ProviderDTO?
 
-    enum CodingKeys: String, CodingKey { case results, provider }
+    enum CodingKeys: String, CodingKey { case results, keys, provider }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.results = (try? c.decode([ProviderTestResultDTO].self, forKey: .results)) ?? []
+        self.keys = try? c.decodeIfPresent([ProviderKeyTestDTO].self, forKey: .keys)
         self.provider = try? c.decodeIfPresent(ProviderDTO.self, forKey: .provider)
     }
+}
+
+/// 多 Key 模型测试的单个 Key 结果（`provider.KeyTest`）。
+struct ProviderKeyTestDTO: Codable, Sendable, Identifiable, Hashable {
+    var id: String
+    var name: String
+    var results: [ProviderTestResultDTO]
+
+    var displayName: String { name.isEmpty ? id : name }
+    var succeededCount: Int { results.filter(\.succeeded).count }
+    var isDead: Bool { !results.isEmpty && succeededCount == 0 }
 }
 
 struct ProviderTestResultDTO: Codable, Sendable, Identifiable, Hashable {
@@ -1402,11 +1596,28 @@ struct ModelPriceSpecDTO: Codable, Sendable, Hashable {
     }
 }
 
+/// 价格映射目标模型（`likeJSON`），用于"按其他已知模型计价"与搜索列表。
+struct ModelPriceLikeDTO: Codable, Sendable, Identifiable, Hashable {
+    var model: String
+    var name: String?
+    var price: ModelPriceSpecDTO?
+
+    var id: String { model }
+    var displayName: String {
+        if let name, !name.isEmpty, name != model {
+            return "\(name) (\(model))"
+        }
+        return model
+    }
+}
+
 /// `GET/POST /api/model-price` 响应体。
 struct ModelPriceResponseDTO: Codable, Sendable, Hashable {
     var model: String
     var price: ModelPriceSpecDTO?
     var maker: ModelPriceSpecDTO?
+    var like: ModelPriceLikeDTO?
+    var likely: ModelPriceLikeDTO?
 }
 
 /// `POST /api/local-hosts` 响应体：检测主机是否属于本机或局域网。

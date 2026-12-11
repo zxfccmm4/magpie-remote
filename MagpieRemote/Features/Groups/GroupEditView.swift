@@ -13,6 +13,7 @@ struct GroupEditView: View {
 
     @State private var nameDraft = ""
     @State private var idDraft = ""
+    @State private var listedAsDraft = ""
     @State private var routingDraft = "smart"
     @State private var affinityDraft = ""
     @State private var unlistedDraft = false
@@ -184,10 +185,17 @@ struct GroupEditView: View {
                     .padding(10)
                     .background(MagpieTheme.cardSecondary)
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                let previewRef = (editing != nil && slugifiedID == editing?.id)
-                    ? editing!.ref
-                    : "group/\(slugifiedID)"
-                Text(previewRef)
+                let trimmedListed = listedAsDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                let previewRef: String = {
+                    if !trimmedListed.isEmpty && editing?.isAuto != true {
+                        return "group/\(trimmedListed)"
+                    }
+                    if editing != nil && slugifiedID == editing?.id {
+                        return editing!.ref
+                    }
+                    return "group/\(slugifiedID)"
+                }()
+                Text(String(localized: "Agent 选择标识：\(previewRef)"))
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(MagpieTheme.accent)
             }
@@ -307,6 +315,26 @@ struct GroupEditView: View {
     private var advancedCard: some View {
         DisclosureGroup(isExpanded: $showingAdvanced) {
             VStack(alignment: .leading, spacing: 12) {
+                if editing?.isAuto != true {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(String(localized: "对外展示 ID（列为 / Listed as）"))
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(MagpieTheme.textMuted)
+                        TextField(slugifiedID.isEmpty ? "GLM-5.3-Flash" : slugifiedID, text: $listedAsDraft)
+                            .font(.system(size: 12, design: .monospaced))
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .padding(9)
+                            .background(MagpieTheme.cardSecondary)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        Text(String(localized: "留空则按 ID 显示；填写自定义大小写名称后，Agent 与 /v1/models 会显示为 group/\(listedAsDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? (slugifiedID.isEmpty ? "id" : slugifiedID) : listedAsDraft.trimmingCharacters(in: .whitespacesAndNewlines))。"))
+                            .font(.caption2)
+                            .foregroundStyle(MagpieTheme.textMuted)
+                    }
+
+                    Divider().background(MagpieTheme.borderSubtle)
+                }
+
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(String(localized: "分类器"))
@@ -485,7 +513,7 @@ struct GroupEditView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(MagpieTheme.textPrimary)
                 Spacer()
-                if !classifierDraft.isEmpty || !rulesDraft.isEmpty {
+                if !classifierDraft.isEmpty || !rulesDraft.isEmpty || !listedAsDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     MagpieStatusChip(text: String(localized: "已配置"), color: MagpieTheme.purple)
                 }
             }
@@ -721,6 +749,8 @@ struct GroupEditView: View {
         }
         nameDraft = editing.name
         idDraft = editing.id
+        listedAsDraft = editing.listedAs ?? ""
+        if !listedAsDraft.isEmpty { showingAdvanced = true }
         routingDraft = (editing.routing?.isEmpty == false) ? editing.routing! : "smart"
         affinityDraft = editing.affinity ?? ""
         unlistedDraft = editing.unlists ?? false
@@ -818,6 +848,7 @@ struct GroupEditView: View {
         return GroupDraft(
             id: slugifiedID.isEmpty ? "draft" : slugifiedID,
             name: trimmedName,
+            listedAs: editing?.isAuto == true ? "" : listedAsDraft.trimmingCharacters(in: .whitespacesAndNewlines),
             members: members,
             routing: routingDraft,
             affinity: affinityDraft,
@@ -881,6 +912,7 @@ struct GroupEditView: View {
         let draft = GroupDraft(
             id: slugifiedID,
             name: trimmedName,
+            listedAs: editing?.isAuto == true ? "" : listedAsDraft.trimmingCharacters(in: .whitespacesAndNewlines),
             members: members,
             routing: routingDraft,
             affinity: affinityDraft,

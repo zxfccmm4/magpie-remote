@@ -695,8 +695,11 @@ struct LibrarySkillsSection: View {
     let onSelectSkill: (LibrarySkillDTO) -> Void
     let onCreateSkill: () -> Void
 
+    @State private var showingByProject = false
+
     private var skills: [LibrarySkillDTO] { viewModel.library?.skills ?? [] }
     private var foundSkills: [LibraryFoundSkillDTO] { viewModel.library?.foundSkills ?? [] }
+    private var projects: [LibraryProjectDTO] { viewModel.library?.projects ?? [] }
 
     private var filteredSkills: [LibrarySkillDTO] {
         guard !searchText.isEmpty else { return skills }
@@ -769,6 +772,17 @@ struct LibrarySkillsSection: View {
             HStack {
                 MagpieSectionLabel(title: String(localized: "技能"), detail: "\(filteredSkills.count)")
                 Spacer()
+                if !projects.isEmpty {
+                    Button {
+                        showingByProject = true
+                    } label: {
+                        Label(String(localized: "按项目"), systemImage: "folder")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(MagpieTheme.accent)
+                    .padding(.trailing, 8)
+                }
                 Button(action: onCreateSkill) {
                     Label(String(localized: "新建"), systemImage: "plus")
                         .font(.caption.weight(.semibold))
@@ -832,6 +846,9 @@ struct LibrarySkillsSection: View {
                 }
                 .magpieCard(padding: 0)
             }
+        }
+        .sheet(isPresented: $showingByProject) {
+            LibrarySkillsByProjectSheet(viewModel: viewModel)
         }
     }
 }
@@ -1192,6 +1209,18 @@ private struct LibraryServerRowCard: View {
                         .font(.system(size: 10.5, design: .monospaced))
                         .foregroundStyle(MagpieTheme.textMuted)
                         .lineLimit(1)
+
+                    if let dead = server.dead, !dead.isEmpty {
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrow.triangle.branch")
+                                .font(.system(size: 9, weight: .semibold))
+                            Text(String(localized: "由远程 magpie 代答：\(dead.joined(separator: "、"))"))
+                                .font(.system(size: 10.5))
+                                .lineLimit(2)
+                        }
+                        .foregroundStyle(MagpieTheme.cyan)
+                        .padding(.top, 1)
+                    }
                 }
 
                 Spacer(minLength: 4)

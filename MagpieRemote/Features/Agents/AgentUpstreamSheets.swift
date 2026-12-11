@@ -545,3 +545,97 @@ struct AgentDisconnectPreviewSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
+
+// MARK: - 添加另一个 Claude Code 独立目录 Sheet（POST /api/agents/claude-folder，eb8e293e）
+
+struct ClaudeFolderAddSheet: View {
+    var viewModel: AgentsViewModel
+    var onCreated: ((String) -> Void)? = nil
+
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var folderName = ""
+    @State private var isCreating = false
+    @State private var errorMessage: String?
+
+    private var normalizedName: String {
+        ClaudeFolderValidator.normalized(folderName)
+    }
+
+    private var validationError: String? {
+        ClaudeFolderValidator.validationError(for: folderName)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HStack(spacing: 4) {
+                        Text("~/.claude-")
+                            .font(.system(.subheadline, design: .monospaced))
+                            .foregroundStyle(MagpieTheme.textMuted)
+                        TextField(String(localized: "例如 work / personal"), text: $folderName)
+                            .font(.system(.subheadline, design: .monospaced))
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    }
+                    if let validationError {
+                        Text(validationError)
+                            .font(.caption2)
+                            .foregroundStyle(MagpieTheme.red)
+                    }
+                } header: {
+                    Text(String(localized: "独立配置目录名"))
+                } footer: {
+                    Text(String(localized: "将在服务端主目录下创建 ~/.claude-\(normalizedName.isEmpty ? "<name>" : normalizedName) 与空的 settings.json，不复制现有 ~/.claude 的登录与配置；若主 Claude Code 已接入，新实例会自动接入。"))
+                }
+
+                if let errorMessage {
+                    Section {
+                        Text(errorMessage)
+                            .font(.caption)
+                            .foregroundStyle(MagpieTheme.red)
+                    }
+                }
+            }
+            .navigationTitle(String(localized: "添加另一个 Claude Code"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "取消")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
+                        create()
+                    } label: {
+                        if isCreating {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Text(String(localized: "添加")).fontWeight(.semibold)
+                        }
+                    }
+                    .disabled(isCreating || !ClaudeFolderValidator.isValid(folderName))
+                }
+            }
+        }
+        .presentationDetents([.height(300), .medium])
+    }
+
+    private func create() {
+        guard let client = app.client else { return }
+        let name = normalizedName
+        guard ClaudeFolderValidator.isValid(name) else { return }
+        isCreating = true
+        errorMessage = nil
+        Task {
+            defer { isCreating = false }
+            if let addedID = await viewModel.createClaudeFolder(client: client, app: app, name: name) {
+                onCreated?(addedID)
+                dismiss()
+            } else {
+                errorMessage = viewModel.saveError ?? String(localized: "创建失败")
+            }
+        }
+    }
+}

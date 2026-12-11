@@ -25,6 +25,8 @@ struct StateDTO: Codable, Sendable {
     var gatewayOther: JSONValue?
     /// 配置自愈恢复提示。
     var recovered: [JSONValue]?
+    /// `POST /api/agents/claude-folder` 创建或找到的 Claude Code 行 ID。
+    var added: String?
 
     init(
         agents: [AgentDTO] = [],
@@ -57,6 +59,7 @@ struct StateDTO: Codable, Sendable {
         self.gatewayHeld = nil
         self.gatewayOther = nil
         self.recovered = nil
+        self.added = nil
     }
 
     init(from decoder: Decoder) throws {
@@ -77,6 +80,7 @@ struct StateDTO: Codable, Sendable {
         self.gatewayHeld = try? container.decodeIfPresent(JSONValue.self, forKey: .gatewayHeld)
         self.gatewayOther = try? container.decodeIfPresent(JSONValue.self, forKey: .gatewayOther)
         self.recovered = try? container.decodeIfPresent([JSONValue].self, forKey: .recovered)
+        self.added = try? container.decodeIfPresent(String.self, forKey: .added)
     }
 
     /// 展开某字段的可选模型：`list` 指向共享池，否则用字段自带 options。

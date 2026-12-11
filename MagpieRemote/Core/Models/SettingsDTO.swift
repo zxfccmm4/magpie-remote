@@ -83,6 +83,14 @@ struct SettingsDTO: Codable, Sendable, Hashable {
     // 官方设置页其余可确认的开关与状态
     var awake: Bool?
     var fullContext: Bool?
+    /// 长对话使用模型默认列表窗口（`settings.DefaultWindow`，与 `fullContext` 组合构成三段式）。
+    var defaultWindow: Bool?
+    /// 长对话全局压缩阈值（Token 数，0 表示工作窗口默认 272K）。
+    var compactAt: Int?
+    /// 各 Agent 独立的长对话压缩配置（`codex` / `claude` / `grok`）。
+    var agentCompacts: [String: AgentCompactDTO]?
+    /// 未知调用方自定义名称与图标（`settings.ClientLooks`）。
+    var clientLooks: [String: ClientLookDTO]?
     var codexAgentsV1: Bool?
     var trayUsageEvery: Int?
     var quotaReads: String?
@@ -413,6 +421,10 @@ struct SettingsDTO: Codable, Sendable, Hashable {
 
         self.awake = try? container.decodeIfPresent(Bool.self, forKey: .awake)
         self.fullContext = try? container.decodeIfPresent(Bool.self, forKey: .fullContext)
+        self.defaultWindow = try? container.decodeIfPresent(Bool.self, forKey: .defaultWindow)
+        self.compactAt = try? container.decodeIfPresent(Int.self, forKey: .compactAt)
+        self.agentCompacts = try? container.decodeIfPresent([String: AgentCompactDTO].self, forKey: .agentCompacts)
+        self.clientLooks = try? container.decodeIfPresent([String: ClientLookDTO].self, forKey: .clientLooks)
         self.codexAgentsV1 = try? container.decodeIfPresent(Bool.self, forKey: .codexAgentsV1)
         self.trayUsageEvery = try? container.decodeIfPresent(Int.self, forKey: .trayUsageEvery)
         self.quotaReads = try? container.decodeIfPresent(String.self, forKey: .quotaReads)
@@ -594,7 +606,8 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         case version, gateway, dir
         case barkKeySet, barkServer, barkDaily, telegramChat, telegramSet, telegramAPI, discordSet, pushoverSet
         case awake = "keepAwake"
-        case fullContext, codexAgentsV1, trayUsageEvery, quotaReads, quotaEvery, cardHide, noGroupTokens, openInTray, fallbackFont, plainNames, gpuRendering, inContainer
+        case fullContext, defaultWindow, compactAt, agentCompacts, clientLooks
+        case codexAgentsV1, trayUsageEvery, quotaReads, quotaEvery, cardHide, noGroupTokens, openInTray, fallbackFont, plainNames, gpuRendering, inContainer
         case agentOrder, agentsHidden, agentsShown, usageOrder
         case otel, fx
         case disabledModels, gatewayMode, requestArchive, requestArchiveLocal
@@ -875,6 +888,24 @@ struct OtelSettingsDTO: Codable, Sendable, Hashable {
     }
 }
 
+/// Agent 独立的长对话窗口与压缩阈值（`settings.AgentCompact`）。
+struct AgentCompactDTO: Codable, Sendable, Hashable {
+    var at: Int?
+    var full: Bool?
+    var defaultWindow: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case at, full
+        case defaultWindow = "default"
+    }
+}
+
+/// 未知调用方的自定义展示名称与图标（`settings.ClientLook`）。
+struct ClientLookDTO: Codable, Sendable, Hashable {
+    var name: String
+    var icon: String?
+}
+
 /// `POST /api/backup/export` 的返回：服务器 Downloads 里的备份文件。
 struct BackupExportResultDTO: Codable, Sendable {
     var path: String?
@@ -883,7 +914,135 @@ struct BackupExportResultDTO: Codable, Sendable {
     var agents: Int?
     var library: Bool?
     var signIns: Int?
+    /// 仅支持单机登录、留在原机未写入文件的订阅名称列表。
+    var signInsStay: [String]?
+    /// 勾选“迁移单机登录”后已迁入备份文件（并从原机移除）的订阅名称列表。
+    var signInsMoved: [String]?
     var usage: Int?
+    var agentFiles: Int?
+}
+
+/// `POST /api/backup/import` 里的登录恢复摘要（`provider.SignInsResult`）。
+struct BackupSignInsResultDTO: Codable, Sendable, Hashable {
+    var added: Int?
+    var updated: Int?
+    var kept: Int?
+    var codex: Bool?
+    var stay: [String]?
+
+    enum CodingKeys: String, CodingKey {
+        case added, updated, kept, codex, stay
+        case Added, Updated, Kept, Codex, Stay
+    }
+
+    init(added: Int? = nil, updated: Int? = nil, kept: Int? = nil, codex: Bool? = nil, stay: [String]? = nil) {
+        self.added = added
+        self.updated = updated
+        self.kept = kept
+        self.codex = codex
+        self.stay = stay
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.added = (try? c.decodeIfPresent(Int.self, forKey: .added)) ?? (try? c.decodeIfPresent(Int.self, forKey: .Added))
+        self.updated = (try? c.decodeIfPresent(Int.self, forKey: .updated)) ?? (try? c.decodeIfPresent(Int.self, forKey: .Updated))
+        self.kept = (try? c.decodeIfPresent(Int.self, forKey: .kept)) ?? (try? c.decodeIfPresent(Int.self, forKey: .Kept))
+        self.codex = (try? c.decodeIfPresent(Bool.self, forKey: .codex)) ?? (try? c.decodeIfPresent(Bool.self, forKey: .Codex))
+        self.stay = (try? c.decodeIfPresent([String].self, forKey: .stay)) ?? (try? c.decodeIfPresent([String].self, forKey: .Stay))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(added, forKey: .added)
+        try c.encodeIfPresent(updated, forKey: .updated)
+        try c.encodeIfPresent(kept, forKey: .kept)
+        try c.encodeIfPresent(codex, forKey: .codex)
+        try c.encodeIfPresent(stay, forKey: .stay)
+    }
+}
+
+/// `POST /api/backup/import` 的响应摘要（兼容 Go `backup.Result` 的 PascalCase 与 camelCase 键）。
+struct BackupImportResultDTO: Codable, Sendable, Hashable {
+    var added: Int?
+    var replaced: Int?
+    var profiles: Int?
+    var agents: Int?
+    var library: Bool?
+    var memory: Bool?
+    var usage: Int?
+    var signIns: BackupSignInsResultDTO?
+    var signInsLocked: Bool?
+    var needKey: [String]?
+    var signIn: [String]?
+    var skipped: [String]?
+
+    enum CodingKeys: String, CodingKey {
+        case added, replaced, profiles, agents, library, memory, usage
+        case signIns, signInsLocked, needKey, signIn, skipped
+        case Added, Replaced, Profiles, Agents, Library, Memory, Usage
+        case SignIns, SignInsLocked, NeedKey, SignIn, Skipped
+    }
+
+    init(
+        added: Int? = nil,
+        replaced: Int? = nil,
+        profiles: Int? = nil,
+        agents: Int? = nil,
+        library: Bool? = nil,
+        memory: Bool? = nil,
+        usage: Int? = nil,
+        signIns: BackupSignInsResultDTO? = nil,
+        signInsLocked: Bool? = nil,
+        needKey: [String]? = nil,
+        signIn: [String]? = nil,
+        skipped: [String]? = nil
+    ) {
+        self.added = added
+        self.replaced = replaced
+        self.profiles = profiles
+        self.agents = agents
+        self.library = library
+        self.memory = memory
+        self.usage = usage
+        self.signIns = signIns
+        self.signInsLocked = signInsLocked
+        self.needKey = needKey
+        self.signIn = signIn
+        self.skipped = skipped
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.added = (try? c.decodeIfPresent(Int.self, forKey: .added)) ?? (try? c.decodeIfPresent(Int.self, forKey: .Added))
+        self.replaced = (try? c.decodeIfPresent(Int.self, forKey: .replaced)) ?? (try? c.decodeIfPresent(Int.self, forKey: .Replaced))
+        self.profiles = (try? c.decodeIfPresent(Int.self, forKey: .profiles)) ?? (try? c.decodeIfPresent(Int.self, forKey: .Profiles))
+        self.agents = (try? c.decodeIfPresent(Int.self, forKey: .agents)) ?? (try? c.decodeIfPresent(Int.self, forKey: .Agents))
+        self.library = (try? c.decodeIfPresent(Bool.self, forKey: .library)) ?? (try? c.decodeIfPresent(Bool.self, forKey: .Library))
+        self.memory = (try? c.decodeIfPresent(Bool.self, forKey: .memory)) ?? (try? c.decodeIfPresent(Bool.self, forKey: .Memory))
+        self.usage = (try? c.decodeIfPresent(Int.self, forKey: .usage)) ?? (try? c.decodeIfPresent(Int.self, forKey: .Usage))
+        self.signIns = (try? c.decodeIfPresent(BackupSignInsResultDTO.self, forKey: .signIns)) ?? (try? c.decodeIfPresent(BackupSignInsResultDTO.self, forKey: .SignIns))
+        self.signInsLocked = (try? c.decodeIfPresent(Bool.self, forKey: .signInsLocked)) ?? (try? c.decodeIfPresent(Bool.self, forKey: .SignInsLocked))
+        self.needKey = (try? c.decodeIfPresent([String].self, forKey: .needKey)) ?? (try? c.decodeIfPresent([String].self, forKey: .NeedKey))
+        self.signIn = (try? c.decodeIfPresent([String].self, forKey: .signIn)) ?? (try? c.decodeIfPresent([String].self, forKey: .SignIn))
+        self.skipped = (try? c.decodeIfPresent([String].self, forKey: .skipped)) ?? (try? c.decodeIfPresent([String].self, forKey: .Skipped))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(added, forKey: .added)
+        try c.encodeIfPresent(replaced, forKey: .replaced)
+        try c.encodeIfPresent(profiles, forKey: .profiles)
+        try c.encodeIfPresent(agents, forKey: .agents)
+        try c.encodeIfPresent(library, forKey: .library)
+        try c.encodeIfPresent(memory, forKey: .memory)
+        try c.encodeIfPresent(usage, forKey: .usage)
+        try c.encodeIfPresent(signIns, forKey: .signIns)
+        try c.encodeIfPresent(signInsLocked, forKey: .signInsLocked)
+        try c.encodeIfPresent(needKey, forKey: .needKey)
+        try c.encodeIfPresent(signIn, forKey: .signIn)
+        try c.encodeIfPresent(skipped, forKey: .skipped)
+    }
 }
 
 /// Claude Code 提示词缓存的一个 knob（cache_ttl / subagent_cache_ttl）。

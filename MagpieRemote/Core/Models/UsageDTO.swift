@@ -110,6 +110,27 @@ struct QuotaItemDTO: Codable, Sendable, Identifiable, Hashable {
 
         var id: String { name }
 
+        /// 钱包/积分型余额窗口（`Balance` 或 `BalanceText` 有值时直接显示余额而非 0% 进度条，c0c382e1）。
+        var isWalletWindow: Bool {
+            balance != nil || !(balanceText ?? "").isEmpty
+        }
+
+        var formattedWalletBalance: String? {
+            if let balanceText, !balanceText.isEmpty { return balanceText }
+            guard let balance else { return nil }
+            let nf = NumberFormatter()
+            nf.numberStyle = .decimal
+            nf.maximumFractionDigits = abs(balance.rounded() - balance) < 0.005 ? 0 : 2
+            let numStr = nf.string(from: NSNumber(value: balance)) ?? String(format: "%.2f", balance)
+            if let unit, !unit.isEmpty {
+                if unit == "$" || unit == "¥" || unit == "€" {
+                    return "\(unit)\(numStr)"
+                }
+                return "\(numStr) \(unit)"
+            }
+            return numStr
+        }
+
         var percentUsed: Double {
             guard let used else { return 0.0 }
             if used <= 1.0 {
@@ -205,6 +226,20 @@ struct UsageGroupDTO: Codable, Sendable, Identifiable {
 
     var totalTokens: Int {
         tokens ?? ((input ?? 0) + (output ?? 0) + (cacheRead ?? 0) + (cacheWrite ?? 0))
+    }
+
+    /// 缓存命中率（`cache_read / (cache_read + input)`）；上游在调用 ≥ 5 次且命中率 < 50% 时标红（dc1b73a9）。
+    var cacheHitRate: Double? {
+        let read = cacheRead ?? 0
+        let inp = input ?? 0
+        let sum = read + inp
+        guard sum > 0 else { return nil }
+        return Double(read) / Double(sum)
+    }
+
+    var isLowCacheHit: Bool {
+        guard (calls ?? 0) >= 5, let rate = cacheHitRate else { return false }
+        return rate < 0.5
     }
 
     /// 对齐 upstream `usage.Totals.Speed()`：优先使用单条精确值或 2% 直方图中位速度。

@@ -46,20 +46,60 @@ struct ProviderGroupsManagerSheet: View {
                     }
                 } else {
                     ForEach($groups) { $group in
+                        let matchBinding = Binding<String>(
+                            get: { group.match ?? "" },
+                            set: { val in
+                                let trimmed = val.trimmingCharacters(in: .whitespacesAndNewlines)
+                                group.match = trimmed.isEmpty ? nil : val
+                                if trimmed.isEmpty { group.out = nil }
+                            }
+                        )
+                        let patternValid = ProviderGroupDTO.isValidRegex(group.match ?? "")
                         Section {
                             TextField(String(localized: "分组名称"), text: $group.name)
                                 .font(.subheadline.weight(.semibold))
 
+                            VStack(alignment: .leading, spacing: 4) {
+                                TextField(
+                                    String(localized: "按名称或 ID 自动归类（正则，可选）"),
+                                    text: matchBinding
+                                )
+                                .font(.system(size: 12, design: .monospaced))
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+
+                                if !patternValid {
+                                    Text(String(localized: "这不是有效的正则表达式（且最多 200 个字符）"))
+                                        .font(.caption2)
+                                        .foregroundStyle(MagpieTheme.red)
+                                } else if !group.trimmedMatch.isEmpty {
+                                    let autoCount = viewModel.providers.filter { p in
+                                        group.matches(providerID: p.id, name: p.name)
+                                            && !(group.out ?? []).contains(p.id)
+                                            && !group.members.contains(p.id)
+                                    }.count
+                                    Text(String(localized: "正则不区分大小写，当前可自动收入 \(autoCount) 个未分组供应商"))
+                                        .font(.caption2)
+                                        .foregroundStyle(MagpieTheme.textMuted)
+                                }
+                            }
+
                             ForEach(viewModel.providers) { p in
-                                let isInGroup = group.members.contains(p.id)
+                                let isExplicit = group.members.contains(p.id)
+                                let isOut = (group.out ?? []).contains(p.id)
+                                let isAuto = !isExplicit && !isOut && patternValid && group.matches(providerID: p.id, name: p.name)
+                                let isInGroup = isExplicit || isAuto
                                 Button {
-                                    toggleMembership(providerID: p.id, groupID: group.id)
+                                    toggleMembership(provider: p, groupID: group.id)
                                 } label: {
                                     HStack(spacing: 10) {
                                         MagpieIconView(icon: p.icon ?? p.id, name: p.name, size: 22, cornerRadius: 5)
                                         Text(p.name)
                                             .font(.subheadline)
                                             .foregroundStyle(MagpieTheme.textPrimary)
+                                        if isAuto {
+                                            MagpieStatusChip(text: String(localized: "正则匹配"), color: MagpieTheme.cyan)
+                                        }
                                         Spacer()
                                         Image(systemName: isInGroup ? "checkmark.circle.fill" : "circle")
                                             .foregroundStyle(isInGroup ? MagpieTheme.accent : MagpieTheme.textMuted)
@@ -75,7 +115,9 @@ struct ProviderGroupsManagerSheet: View {
                                     .font(.caption)
                             }
                         } header: {
-                            Text("\(group.name) (\(group.members.count))")
+                            let resolved = ProviderGroupDTO.resolvedMembers(groups: groups, providers: viewModel.providers)
+                            let count = resolved.byGroupID[group.id]?.count ?? group.members.count
+                            Text("\(group.name) (\(count))")
                         }
                     }
                 }
@@ -113,25 +155,49 @@ struct ProviderGroupsManagerSheet: View {
         }
     }
 
-    private func toggleMembership(providerID: String, groupID: String) {
+    private func toggleMembership(provider: ProviderDTO, groupID: String) {
         guard let targetIdx = groups.firstIndex(where: { $0.id == groupID }) else { return }
-        if groups[targetIdx].members.contains(providerID) {
-            groups[targetIdx].members.removeAll { $0 == providerID }
+        let matchedByRule = groups[targetIdx].matches(providerID: provider.id, name: provider.name)
+        let isExplicit = groups[targetIdx].members.contains(provider.id)
+        let isOut = (groups[targetIdx].out ?? []).contains(provider.id)
+        let currentlyIn = isExplicit || (matchedByRule && !isOut)
+
+        if currentlyIn {
+            groups[targetIdx].members.removeAll { $0 == provider.id }
+            if matchedByRule {
+                var outs = groups[targetIdx].out ?? []
+                if !outs.contains(provider.id) { outs.append(provider.id) }
+                groups[targetIdx].out = outs
+            }
         } else {
             // 上游约定：每个 Provider 最多属于一个分组
             for i in groups.indices {
-                groups[i].members.removeAll { $0 == providerID }
+                groups[i].members.removeAll { $0 == provider.id }
             }
-            groups[targetIdx].members.append(providerID)
+            groups[targetIdx].out?.removeAll { $0 == provider.id }
+            if !matchedByRule {
+                groups[targetIdx].members.append(provider.id)
+            }
         }
     }
 
     private func save() {
         guard let client = app.client else { return }
+        if let bad = groups.first(where: { !ProviderGroupDTO.isValidRegex($0.match ?? "") }) {
+            errorMessage = String(localized: "分组「\(bad.name)」的正则表达式无效。")
+            return
+        }
         isSaving = true
         errorMessage = nil
+        let sanitized = groups.map { g -> ProviderGroupDTO in
+            var copy = g
+            let trimmed = copy.trimmedMatch
+            copy.match = trimmed.isEmpty ? nil : trimmed
+            if trimmed.isEmpty { copy.out = nil }
+            return copy
+        }
         Task {
-            let ok = await viewModel.saveProviderGroups(client: client, groups: groups)
+            let ok = await viewModel.saveProviderGroups(client: client, groups: sanitized)
             isSaving = false
             if ok {
                 dismiss()
@@ -793,6 +859,169 @@ struct ProviderImportAppsSheet: View {
                 errorMessage = viewModel.errorMessage ?? String(localized: "导入失败")
             }
             isImporting = false
+        }
+    }
+}
+
+// MARK: - 6. API Key 手动余额设置与移除（POST /api/provider/keyownbalance）
+
+struct KeyOwnBalanceSheet: View {
+    let providerID: String
+    let keyItem: ProviderDTO.KeyItemDTO
+    @Bindable var viewModel: ProvidersViewModel
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var amountText = ""
+    @State private var useCNY = false
+    @State private var working = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let bal = keyItem.balance {
+                    Section(String(localized: "当前手动余额")) {
+                        HStack {
+                            Text(String(localized: "初始填写"))
+                            Spacer()
+                            Text("\(bal.symbol)\(String(format: "%.2f", bal.set))")
+                                .font(.system(.subheadline, design: .monospaced))
+                                .foregroundStyle(MagpieTheme.textPrimary)
+                        }
+                        if let left = bal.left {
+                            HStack {
+                                Text(String(localized: "估算剩余"))
+                                Spacer()
+                                Text("\(bal.symbol)\(String(format: "%.2f", left))")
+                                    .font(.system(.subheadline, design: .monospaced).weight(.semibold))
+                                    .foregroundStyle(left > 0 ? MagpieTheme.green : MagpieTheme.red)
+                            }
+                        } else if bal.spentUnknown == true {
+                            Text(String(localized: "部分同步日期的用量记录不可读，暂无法计算剩余余额。"))
+                                .font(.caption2)
+                                .foregroundStyle(MagpieTheme.amber)
+                        }
+                        if let spent = bal.spent, spent > 0 {
+                            HStack {
+                                Text(String(localized: "期间已计花费"))
+                                Spacer()
+                                Text(app.currency.formatSummary(spent))
+                                    .font(.system(.caption, design: .monospaced))
+                                    .foregroundStyle(MagpieTheme.textSecondary)
+                            }
+                        }
+                        Button(role: .destructive) {
+                            removeBalance()
+                        } label: {
+                            Label(String(localized: "移除手动余额"), systemImage: "trash")
+                        }
+                        .disabled(working)
+                    }
+                }
+
+                Section {
+                    Picker(String(localized: "货币单位"), selection: $useCNY) {
+                        Text("USD ($)").tag(false)
+                        Text("CNY (¥)").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+
+                    HStack {
+                        Text(useCNY ? "¥" : "$")
+                            .foregroundStyle(MagpieTheme.textMuted)
+                        TextField(String(localized: "输入当前余额，例如 50"), text: $amountText)
+                            .keyboardType(.decimalPad)
+                    }
+                } header: {
+                    Text(keyItem.displayName)
+                } footer: {
+                    Text(String(localized: "用于不提供余额查询接口的密钥：magpie 会从设置时间点起根据调用花费自动扣减剩余余额。"))
+                }
+
+                if let errorMessage {
+                    Section {
+                        Text(errorMessage)
+                            .font(.caption)
+                            .foregroundStyle(MagpieTheme.red)
+                    }
+                }
+            }
+            .navigationTitle(String(localized: "密钥手动余额"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "取消")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
+                        saveBalance()
+                    } label: {
+                        if working {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Text(String(localized: "保存")).fontWeight(.semibold)
+                        }
+                    }
+                    .disabled(working || amountText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .onAppear {
+                if let bal = keyItem.balance {
+                    useCNY = bal.isCNY
+                    amountText = String(format: "%.2f", bal.left ?? bal.set)
+                } else {
+                    useCNY = app.currency.isCNY
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func saveBalance() {
+        guard let client = app.client else { return }
+        let clean = amountText.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")
+        guard let val = Double(clean), val >= 0 else {
+            errorMessage = String(localized: "请输入有效的非负金额")
+            return
+        }
+        working = true
+        errorMessage = nil
+        Task {
+            let ok = await viewModel.setKeyOwnBalance(
+                client: client,
+                id: providerID,
+                account: keyItem.id,
+                balance: val,
+                currency: useCNY ? "cny" : "usd"
+            )
+            working = false
+            if ok {
+                dismiss()
+            } else {
+                errorMessage = viewModel.errorMessage ?? String(localized: "保存手动余额失败")
+            }
+        }
+    }
+
+    private func removeBalance() {
+        guard let client = app.client else { return }
+        working = true
+        errorMessage = nil
+        Task {
+            let ok = await viewModel.setKeyOwnBalance(
+                client: client,
+                id: providerID,
+                account: keyItem.id,
+                balance: nil,
+                currency: ""
+            )
+            working = false
+            if ok {
+                dismiss()
+            } else {
+                errorMessage = viewModel.errorMessage ?? String(localized: "移除手动余额失败")
+            }
         }
     }
 }

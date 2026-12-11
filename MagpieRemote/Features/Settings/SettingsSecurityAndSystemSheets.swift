@@ -534,6 +534,7 @@ struct SettingsBackupImportSheet: View {
     @State private var includeSignIns = true
     @State private var includeAgentFiles = false
     @State private var resultMessage: String?
+    @State private var importWarning: String?
 
     var body: some View {
         NavigationStack {
@@ -566,7 +567,21 @@ struct SettingsBackupImportSheet: View {
 
                 if let resultMessage {
                     Section {
-                        Text(resultMessage).font(.caption).foregroundStyle(MagpieTheme.green)
+                        Text(resultMessage)
+                            .font(.caption)
+                            .foregroundStyle(MagpieTheme.green)
+                    }
+                }
+                if let importWarning {
+                    Section {
+                        Label {
+                            Text(importWarning)
+                                .font(.caption)
+                                .foregroundStyle(MagpieTheme.amber)
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundStyle(MagpieTheme.amber)
+                        }
                     }
                 }
                 if let err = viewModel.errorMessage {
@@ -597,8 +612,10 @@ struct SettingsBackupImportSheet: View {
     private func runImport() {
         guard let client = app.client else { return }
         let cleaned = base64Data.components(separatedBy: .whitespacesAndNewlines).joined()
+        resultMessage = nil
+        importWarning = nil
         Task {
-            let ok = await viewModel.importBackup(
+            if let result = await viewModel.importBackup(
                 client: client,
                 base64Data: cleaned,
                 passphrase: passphrase,
@@ -610,9 +627,27 @@ struct SettingsBackupImportSheet: View {
                 usage: includeUsage,
                 signIns: includeSignIns,
                 agentFiles: includeAgentFiles
-            )
-            if ok {
-                resultMessage = String(localized: "备份已成功导入至服务端。")
+            ) {
+                var parts: [String] = [String(localized: "备份已成功导入至服务端。")]
+                if let si = result.signIns {
+                    let brought = (si.added ?? 0) + (si.updated ?? 0)
+                    if brought > 0 {
+                        parts.append(String(localized: "导入登录态 \(brought) 项（新增 \(si.added ?? 0) / 更新 \(si.updated ?? 0)）"))
+                    }
+                }
+                resultMessage = parts.joined(separator: "\n")
+
+                var warnings: [String] = []
+                if result.signInsLocked == true {
+                    warnings.append(String(localized: "备份中的订阅登录态已加密锁定，当前无法解密导入。"))
+                }
+                if let stay = result.signIns?.stay, !stay.isEmpty {
+                    let names = stay.joined(separator: "、")
+                    warnings.append(String(localized: "未包含在备份中的单机登录：\(names)。请在本机「模型 › 添加」重新登录，或在旧电脑导出时勾选「迁移单机订阅登录」。"))
+                }
+                if !warnings.isEmpty {
+                    importWarning = warnings.joined(separator: "\n")
+                }
                 await app.refresh()
             }
         }

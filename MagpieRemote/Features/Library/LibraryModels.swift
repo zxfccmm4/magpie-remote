@@ -37,6 +37,7 @@ struct LibraryDTO: Codable, Sendable {
     var skillRouter: Bool?
     var autoUpdateSkills: Bool?
     var partial: Bool?
+    var projects: [LibraryProjectDTO]?
 
     enum CodingKeys: String, CodingKey {
         case agents, servers, foundServers, skills, foundSkills, newFoundSkills
@@ -44,7 +45,7 @@ struct LibraryDTO: Codable, Sendable {
         case subagents, subagentAgents, subagentModels, hooks, hookAgents, foundHooks
         case instructions, dir, backups, home, problems
         case copySkills, sharedSkills, sharedDir
-        case mcpHub, hubAllTools, hubCode, hubNote, skillRouter, autoUpdateSkills, partial
+        case mcpHub, hubAllTools, hubCode, hubNote, skillRouter, autoUpdateSkills, partial, projects
     }
 
     init(from decoder: Decoder) throws {
@@ -82,6 +83,24 @@ struct LibraryDTO: Codable, Sendable {
         self.skillRouter = try? c.decodeIfPresent(Bool.self, forKey: .skillRouter)
         self.autoUpdateSkills = try? c.decodeIfPresent(Bool.self, forKey: .autoUpdateSkills)
         self.partial = try? c.decodeIfPresent(Bool.self, forKey: .partial)
+        self.projects = try? c.decodeIfPresent([LibraryProjectDTO].self, forKey: .projects)
+    }
+}
+
+/// 项目级技能 / MCP / 子代理作用域（`library.ProjectView`）。
+struct LibraryProjectDTO: Codable, Sendable, Identifiable, Hashable {
+    var dir: String
+    var name: String?
+    var copy: Bool?
+    var skills: [String: [String]]?
+    var skillsOff: [String: [String]]?
+    var servers: [String: [String]]?
+    var subagents: [String: [String]]?
+
+    var id: String { dir }
+    var displayName: String {
+        if let name, !name.isEmpty { return name }
+        return (dir as NSString).lastPathComponent.isEmpty ? dir : (dir as NSString).lastPathComponent
     }
 }
 
@@ -100,6 +119,7 @@ struct LibraryAgentDTO: Codable, Sendable, Identifiable, Hashable {
     var instructions: String?
     var mcp: String?
     var skills: String?
+    var projectSkills: String?
     var mcpVia: String?
     var how: String?
     var gone: Bool?
@@ -110,6 +130,7 @@ struct LibraryAgentDTO: Codable, Sendable, Identifiable, Hashable {
     var note: String?
 
     var displayName: String { name.isEmpty ? id : name }
+    var supportsProjectSkills: Bool { !(projectSkills ?? "").isEmpty }
 }
 
 struct LibraryServerDTO: Codable, Sendable, Identifiable, Hashable {
@@ -134,6 +155,8 @@ struct LibraryServerDTO: Codable, Sendable, Identifiable, Hashable {
     var bundle: String?
     /// `""` = 走 MCP Router；`"direct"` = 各 Agent 直连条目。
     var hub: String?
+    /// 当 Library 接入了 Remote magpie 时，本机未配置而交由远程路由器代答的自有工具名列表。
+    var dead: [String]?
 
     var id: String { name }
 
@@ -523,21 +546,45 @@ final class LibraryViewModel {
         }
     }
 
-    /// 从市场安装技能（`market/skill`，source + skillId）。
+    /// 支持项目级技能目录的已激活 Agent 列表。
+    var projectSkillAgents: [LibraryAgentDTO] {
+        activeAgents.filter(\.supportsProjectSkills)
+    }
+
+    /// 从市场安装技能（`market/skill`，source + skillId；指定 `dir` 时直接安装到该项目）。
     func installMarketSkill(
         client: MagpieAPIClient,
         item: LibraryMarketItemDTO,
-        agents: [String]
+        agents: [String],
+        dir: String? = nil
     ) async -> Bool {
         guard let source = item.source, let skillID = item.skillId else {
             marketError = String(localized: "这个技能缺少来源信息")
             return false
         }
+        var body: [String: Any] = ["source": source, "id": skillID, "agents": agents]
+        if let dir = dir?.trimmingCharacters(in: .whitespacesAndNewlines), !dir.isEmpty {
+            body["dir"] = dir
+        }
         return await performMarket(
             client: client,
             path: "/api/library/market/skill",
-            body: ["source": source, "id": skillID, "agents": agents],
+            body: body,
             name: item.displayName
+        )
+    }
+
+    /// 设置某个项目的技能与生效 Agent（`POST /api/library/projects/skills`；`agents` 为空时从项目移除）。
+    func setProjectSkills(
+        client: MagpieAPIClient,
+        dir: String,
+        names: [String],
+        agents: [String]
+    ) async -> Bool {
+        await perform(
+            client: client,
+            path: "/api/library/projects/skills",
+            body: ["dir": dir, "names": names, "agents": agents]
         )
     }
 
@@ -1028,6 +1075,34 @@ final class LibraryViewModel {
 
     func importFoundHooks(client: MagpieAPIClient, keys: [String]) async -> Bool {
         await perform(client: client, path: "/api/library/hooks/import", body: ["names": keys])
+    }
+
+    func setHooksAgentsSome(
+        client: MagpieAPIClient,
+        names: [String],
+        agents: [String],
+        on: Bool
+    ) async -> Bool {
+        await perform(
+            client: client,
+            path: "/api/library/hooks/agents-some",
+            body: ["names": names, "agents": agents, "on": on]
+        )
+    }
+
+    /// 纳管发现的 Hook，并可同时分发给用户勾选的其他兼容 Agent。
+    func importFoundHook(
+        client: MagpieAPIClient,
+        item: LibraryFoundHookDTO,
+        extraAgents: [String]
+    ) async -> Bool {
+        let imported = await importFoundHooks(client: client, keys: [item.key])
+        guard imported else { return false }
+        let hookName = (item.joins?.isEmpty == false ? item.joins : item.hook?.name) ?? ""
+        if !extraAgents.isEmpty, !hookName.isEmpty {
+            _ = await setHooksAgentsSome(client: client, names: [hookName], agents: extraAgents, on: true)
+        }
+        return true
     }
 
     func removeFoundHooks(client: MagpieAPIClient, keys: [String]) async -> Bool {

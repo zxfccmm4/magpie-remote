@@ -503,6 +503,7 @@ struct UsageView: View {
                     tint: MagpieTheme.purple,
                     groups: groups,
                     masksPrimaryName: false,
+                    showCacheHit: true,
                     isExpanded: $isModelsExpanded
                 )
             }
@@ -513,6 +514,7 @@ struct UsageView: View {
                     tint: MagpieTheme.cyan,
                     groups: groups,
                     masksPrimaryName: true,
+                    showCacheHit: true,
                     isExpanded: $isAccountsExpanded
                 )
             }
@@ -712,7 +714,7 @@ struct UsageView: View {
                         let formattedWin = MagpieQuotaFormat.localizedWindow(name: win.name, periodLabel: win.periodLabel)
                         let hasMarker = win.marker != nil
                         let clampedMarker = win.marker.map { min(max($0, 0), 100) }
-                        let isTextOnly = win.text == true
+                        let isTextOnly = win.text == true || win.isWalletWindow
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 5) {
                                 Text(formattedWin.title)
@@ -728,8 +730,8 @@ struct UsageView: View {
                                         .background(MagpieTheme.pill, in: Capsule())
                                 }
                                 Spacer()
-                                if let bt = win.balanceText, !bt.isEmpty {
-                                    Text(bt)
+                                if let walletText = win.formattedWalletBalance {
+                                    Text(walletText)
                                         .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                                         .foregroundStyle(MagpieTheme.green)
                                         .lineLimit(1)
@@ -884,6 +886,7 @@ struct UsageView: View {
         tint: Color,
         groups: [UsageGroupDTO],
         masksPrimaryName: Bool = false,
+        showCacheHit: Bool = false,
         isExpanded: Binding<Bool>
     ) -> some View {
         let sorted = sortedGroups(groups)
@@ -977,6 +980,11 @@ struct UsageView: View {
                                         .foregroundStyle(MagpieTheme.textPrimary)
                                     HStack(spacing: 4) {
                                         Text("\(group.calls ?? 0) 次 · \(group.formattedCost(in: app.currency))")
+                                        if showCacheHit, let hit = group.cacheHitRate {
+                                            Text(String(format: "· 命中 %.0f%%", hit * 100))
+                                                .foregroundStyle(group.isLowCacheHit ? MagpieTheme.red : MagpieTheme.textMuted)
+                                                .fontWeight(group.isLowCacheHit ? .semibold : .regular)
+                                        }
                                         if let tps = group.effectiveTPS, tps > 0 {
                                             Text(String(format: "· %.0f tok/s", tps))
                                                 .foregroundStyle(MagpieTheme.cyan)
@@ -1352,7 +1360,9 @@ struct UsageView: View {
                 .magpieLiquidSurface(cornerRadius: 12)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-                // 缓存命中率 (带进度槽)
+                // 缓存命中率 (带进度槽；调用 ≥ 5 且低于 50% 标红，dc1b73a9)
+                let isLowHit = calls >= 5 && (cacheHit ?? 1.0) < 0.5
+                let hitColor: Color = isLowHit ? MagpieTheme.red : MagpieTheme.cyan
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text(String(localized: "缓存命中率"))
@@ -1361,11 +1371,11 @@ struct UsageView: View {
                         Spacer()
                         Text(cacheHit != nil ? String(format: "%.1f%%", cacheHit! * 100) : "—")
                             .font(.system(size: 13, weight: .bold, design: .rounded))
-                            .foregroundStyle(MagpieTheme.cyan)
+                            .foregroundStyle(hitColor)
                     }
 
                     ProgressView(value: min(cacheHit ?? 0.0, 1.0), total: 1.0)
-                        .tint(MagpieTheme.cyan)
+                        .tint(hitColor)
                         .padding(.vertical, 2)
 
                     Text(String(localized: "Prompt 缓存复用率"))
@@ -2331,7 +2341,30 @@ private struct UsageRequestDetailSheet: View {
     var viewModel: UsageViewModel? = nil
     var isMasked: Bool = false
     var currency: MagpieCurrency = .usd
+    @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @State private var showingRenameClient = false
+    @State private var clientNameDraft = ""
+
+    private var rawClientKey: String {
+        (row.agent ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var canRenameCaller: Bool {
+        let key = rawClientKey
+        guard !key.isEmpty else { return false }
+        let lower = key.lowercased()
+        if lower == "other" || lower.hasPrefix("magpie") { return false }
+        let knownIDs = Set((app.state?.agents ?? []).map { $0.id.lowercased() })
+        return !knownIDs.contains(lower)
+    }
+
+    private var resolvedAgentDisplay: String {
+        if let custom = app.state?.settings?.clientLooks?[rawClientKey]?.name, !custom.isEmpty {
+            return custom
+        }
+        return row.displayAgent
+    }
 
     var body: some View {
         NavigationStack {
@@ -2381,7 +2414,25 @@ private struct UsageRequestDetailSheet: View {
 
                     VStack(alignment: .leading, spacing: 9) {
                         MagpieSectionLabel(title: String(localized: "请求明细"))
-                        info(String(localized: "Agent"), row.displayAgent)
+                        HStack(spacing: 8) {
+                            Text(String(localized: "Agent"))
+                                .font(.caption)
+                                .foregroundStyle(MagpieTheme.textMuted)
+                            Spacer()
+                            Text(resolvedAgentDisplay)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(MagpieTheme.textPrimary)
+                                .lineLimit(1)
+                            if canRenameCaller && viewModel != nil {
+                                Button(String(localized: "重命名…")) {
+                                    clientNameDraft = app.state?.settings?.clientLooks?[rawClientKey]?.name ?? ""
+                                    showingRenameClient = true
+                                }
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(MagpieTheme.accent)
+                                .buttonStyle(.plain)
+                            }
+                        }
                         info(String(localized: "提供方"), MagpiePrivacyMask.maskCompositeSubline(row.displayProvider, isMasked: isMasked))
                         info(String(localized: "模型"), row.model)
                         if let requested = row.requested, !requested.isEmpty, requested != row.model {
@@ -2409,6 +2460,25 @@ private struct UsageRequestDetailSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(String(localized: "完成")) { dismiss() }
                 }
+            }
+            .alert(String(localized: "重命名调用方"), isPresented: $showingRenameClient) {
+                TextField(String(localized: "输入易读名称（留空恢复默认）"), text: $clientNameDraft)
+                Button(String(localized: "取消"), role: .cancel) {}
+                Button(String(localized: "保存")) {
+                    guard let client = app.client, let viewModel else { return }
+                    let key = rawClientKey
+                    let nextName = clientNameDraft
+                    Task {
+                        _ = await viewModel.setClientLook(
+                            client: client,
+                            app: app,
+                            clientKey: key,
+                            name: nextName
+                        )
+                    }
+                }
+            } message: {
+                Text(String(localized: "为未知调用方 \(rawClientKey) 设置自定义名称（最多 48 字），将在用量、请求和会话页统一显示。"))
             }
         }
     }

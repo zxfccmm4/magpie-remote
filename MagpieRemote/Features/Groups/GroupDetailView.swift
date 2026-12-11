@@ -270,9 +270,14 @@ struct GroupDetailView: View {
                         }
                     }
 
-                    Text(group.ref)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(MagpieTheme.textMuted)
+                    HStack(spacing: 6) {
+                        Text(group.ref)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(MagpieTheme.textMuted)
+                        if let listed = group.listedAs, !listed.isEmpty, listed != group.id {
+                            MagpieStatusChip(text: String(localized: "ID: \(group.id)"), color: MagpieTheme.purple)
+                        }
+                    }
 
                     if let from = activeVM.fromLinks[group.id] {
                         Text(String(localized: "导入自：\(from.title ?? from.id) (v\(from.version))"))

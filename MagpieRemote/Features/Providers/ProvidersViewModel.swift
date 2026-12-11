@@ -67,10 +67,42 @@ final class ProvidersViewModel {
             _ = try await client.sendData(try .post("/api/provider/\(action)", body: ActionBody(id: id)))
             if let idx = providers.firstIndex(where: { $0.id == id }) {
                 providers[idx].off = !turnOn
+                providers[idx].offUntil = nil
             }
         } catch {
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }
+    }
+
+    /// 临时停用指定小时数，到期后由服务端自动恢复（`POST /api/provider/off` 带 `hours`）。
+    func setOffFor(client: MagpieAPIClient, id: String, hours: Double) async {
+        guard hours > 0 else {
+            await toggle(client: client, id: id, turnOn: false)
+            return
+        }
+        isOperating = true
+        errorMessage = nil
+        defer { isOperating = false }
+        do {
+            struct OffForBody: Encodable {
+                let id: String
+                let hours: Double
+            }
+            let data = try await client.sendData(try .post("/api/provider/off", body: OffForBody(id: id, hours: hours)))
+            if let res = try? JSONDecoder().decode(ProvidersResponseDTO.self, from: data) {
+                apply(res)
+            } else {
+                await load(client: client)
+            }
+            MagpieHaptics.success()
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    /// Claude 账号与本机 Claude Code 登录分离模式（`POST /api/provider/isolated`）。
+    func setIsolated(client: MagpieAPIClient, id: String, isolated: Bool) async {
+        await simpleAction(client: client, path: "/api/provider/isolated", body: ["id": id, "isolated": isolated])
     }
 
     func delete(client: MagpieAPIClient, id: String) async -> Bool {
@@ -94,7 +126,8 @@ final class ProvidersViewModel {
         id: String,
         account: String? = nil,
         models: [String]? = nil,
-        run: String? = nil
+        run: String? = nil,
+        every: Bool? = nil
     ) async -> ProviderTestResponseDTO? {
         isOperating = true
         defer { isOperating = false }
@@ -102,10 +135,31 @@ final class ProvidersViewModel {
             let response: ProviderTestResponseDTO = try await client.send(
                 .post(
                     "/api/provider/test",
-                    body: ProviderTestRequest(id: id, account: account, test: models, run: run)
+                    body: ProviderTestRequest(id: id, account: account, test: models, run: run, every: every)
                 ),
                 as: ProviderTestResponseDTO.self,
-                timeout: 300
+                timeout: every == true ? 600 : 300
+            )
+            testResult = nil
+            return response
+        } catch {
+            testResult = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return nil
+        }
+    }
+
+    /// 添加表单保存前直接测试端点或模型（`POST /api/provider/test` 带 `new: true`，不写入 settings）。
+    func testUnsavedProvider(
+        client: MagpieAPIClient,
+        request: ProviderTestRequest
+    ) async -> ProviderTestResponseDTO? {
+        isOperating = true
+        defer { isOperating = false }
+        do {
+            let response: ProviderTestResponseDTO = try await client.send(
+                .post("/api/provider/test", body: request),
+                as: ProviderTestResponseDTO.self,
+                timeout: 180
             )
             testResult = nil
             return response
@@ -565,13 +619,72 @@ final class ProvidersViewModel {
         }
     }
 
-    /// 账号级设置：用量上限（百分比）、权重与并发上限。
-    func setAccountCap(client: MagpieAPIClient, id: String, account: String, cap: Int) async {
+    /// 账号级设置：用量上限（0.1–99.9% 或 0 表示不限）、窗口上限、权重与并发上限。
+    func setAccountCap(client: MagpieAPIClient, id: String, account: String, cap: Double) async {
         await simpleAction(
             client: client,
             path: "/api/provider/accountcap",
             body: ["id": id, "account": account, "cap": cap]
         )
+    }
+
+    func setWindowCap(client: MagpieAPIClient, id: String, account: String, window: String, cap: Double) async {
+        await simpleAction(
+            client: client,
+            path: "/api/provider/windowcap",
+            body: ["id": id, "account": account, "window": window, "cap": cap]
+        )
+    }
+
+    /// 设置或清除单个 API Key 的手动余额（`POST /api/provider/keyownbalance`，`balance: nil` 清除）。
+    func setKeyOwnBalance(
+        client: MagpieAPIClient,
+        id: String,
+        account: String,
+        balance: Double?,
+        currency: String = ""
+    ) async -> Bool {
+        isOperating = true
+        errorMessage = nil
+        defer { isOperating = false }
+        struct Body: Encodable {
+            let id: String
+            let account: String
+            let balance: Double?
+            let currency: String
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(id, forKey: .id)
+                try c.encode(account, forKey: .account)
+                if let balance {
+                    try c.encode(balance, forKey: .balance)
+                } else {
+                    try c.encodeNil(forKey: .balance)
+                }
+                if !currency.isEmpty {
+                    try c.encode(currency, forKey: .currency)
+                }
+            }
+            enum CodingKeys: String, CodingKey { case id, account, balance, currency }
+        }
+        do {
+            let data = try await client.sendData(
+                try Endpoint.post(
+                    "/api/provider/keyownbalance",
+                    body: Body(id: id, account: account, balance: balance, currency: currency)
+                )
+            )
+            if let res = try? JSONDecoder().decode(ProvidersResponseDTO.self, from: data) {
+                apply(res)
+            } else {
+                await load(client: client)
+            }
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
     }
 
     func setAccountWeight(client: MagpieAPIClient, id: String, account: String, weight: Int) async {
@@ -812,6 +925,38 @@ final class ProvidersViewModel {
             }
             let res = try await client.send(
                 try Endpoint.post("/api/model-price", body: Body(model: model, price: price)),
+                as: ModelPriceResponseDTO.self
+            )
+            MagpieHaptics.success()
+            return res
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return nil
+        }
+    }
+
+    /// 拉取所有支持价格参考的官方模型列表（`GET /api/model-price/models`）。
+    func fetchModelPriceKnownModels(client: MagpieAPIClient) async -> [ModelPriceLikeDTO] {
+        do {
+            return try await client.send(.get("/api/model-price/models"), as: [ModelPriceLikeDTO].self)
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return []
+        }
+    }
+
+    /// 将未计价/改名模型映射到另一已知官方模型的定价（`POST /api/model-price` 带 `like`；`""` 清除）。
+    func saveModelPriceLike(client: MagpieAPIClient, model: String, like: String) async -> ModelPriceResponseDTO? {
+        isOperating = true
+        errorMessage = nil
+        defer { isOperating = false }
+        do {
+            struct Body: Encodable {
+                let model: String
+                let like: String
+            }
+            let res = try await client.send(
+                try Endpoint.post("/api/model-price", body: Body(model: model, like: like)),
                 as: ModelPriceResponseDTO.self
             )
             MagpieHaptics.success()

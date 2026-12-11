@@ -332,6 +332,9 @@ struct UsageUnpricedQuickPriceSheet: View {
     @State private var outputPrice = ""
     @State private var cacheReadPrice = "0"
     @State private var cacheWritePrice = "0"
+    @State private var priceInfo: ModelPriceResponseDTO?
+    @State private var knownModels: [ModelPriceLikeDTO] = []
+    @State private var showingLikePicker = false
     @State private var errorMessage: String?
 
     private var unpricedModels: [String] {
@@ -358,6 +361,68 @@ struct UsageUnpricedQuickPriceSheet: View {
                                 }
                             }
                         }
+                    }
+                }
+
+                if let info = priceInfo, let like = info.like {
+                    Section(String(localized: "当前参考价")) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(String(localized: "按 \(like.model) 的价格计算"))
+                                    .font(.subheadline.weight(.semibold))
+                                if let lp = like.price {
+                                    Text(String(format: "$%.4g / $%.4g · USD / 1M", lp.input, lp.output))
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundStyle(MagpieTheme.textSecondary)
+                                }
+                            }
+                            Spacer()
+                            Button(String(localized: "恢复默认"), role: .destructive) {
+                                guard let client = app.client else { return }
+                                let trimmed = modelID.trimmingCharacters(in: .whitespacesAndNewlines)
+                                Task {
+                                    if await viewModel.resetModelPrice(client: client, model: trimmed) {
+                                        dismiss()
+                                    }
+                                }
+                            }
+                            .font(.caption.weight(.semibold))
+                        }
+                    }
+                } else if !modelID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                          priceInfo?.price == nil, priceInfo?.maker == nil {
+                    Section {
+                        if let likely = priceInfo?.likely {
+                            Button {
+                                applyLike(likely.model)
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(String(localized: "使用 \(likely.model) 的价格"))
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(MagpieTheme.accent)
+                                        if let lp = likely.price {
+                                            Text(String(format: "$%.4g / $%.4g · USD / 1M", lp.input, lp.output))
+                                                .font(.caption2.monospacedDigit())
+                                                .foregroundStyle(MagpieTheme.textSecondary)
+                                        }
+                                    }
+                                    Spacer()
+                                    Image(systemName: "wand.and.stars")
+                                        .foregroundStyle(MagpieTheme.accent)
+                                }
+                            }
+                            .disabled(viewModel.isOperating)
+                        }
+
+                        Button {
+                            openLikePicker()
+                        } label: {
+                            Label(String(localized: "按其他已知模型计价…"), systemImage: "magnifyingglass")
+                        }
+                        .disabled(viewModel.isOperating)
+                    } header: {
+                        Text(String(localized: "快速按已知模型计价"))
                     }
                 }
 
@@ -402,6 +467,44 @@ struct UsageUnpricedQuickPriceSheet: View {
                 } else if let first = unpricedModels.first {
                     modelID = first
                 }
+            }
+            .task(id: modelID) {
+                let trimmed = modelID.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty, let client = app.client else {
+                    priceInfo = nil
+                    return
+                }
+                priceInfo = await viewModel.fetchModelPrice(client: client, model: trimmed)
+            }
+            .sheet(isPresented: $showingLikePicker) {
+                ModelPriceLikePickerSheet(models: knownModels) { chosen in
+                    showingLikePicker = false
+                    applyLike(chosen)
+                }
+            }
+        }
+    }
+
+    private func openLikePicker() {
+        guard let client = app.client else { return }
+        showingLikePicker = true
+        if knownModels.isEmpty {
+            Task {
+                knownModels = await viewModel.fetchModelPriceKnownModels(client: client)
+            }
+        }
+    }
+
+    private func applyLike(_ target: String) {
+        guard let client = app.client else { return }
+        let trimmed = modelID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        errorMessage = nil
+        Task {
+            if await viewModel.saveModelPriceLike(client: client, model: trimmed, like: target) {
+                dismiss()
+            } else {
+                errorMessage = viewModel.errorMessage ?? String(localized: "设置参考价失败")
             }
         }
     }

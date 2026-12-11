@@ -41,6 +41,8 @@ struct SettingsModalState: Sendable {
     var showingBackupSheet = false
     var pendingBackupPath: String?
     var backupPath: String?
+    var pendingBackupNotice: String?
+    var backupNotice: String?
     var backupError: String?
     var showingDavsync = false
     var davsyncStatus: JSONValue?
@@ -48,20 +50,50 @@ struct SettingsModalState: Sendable {
 
     mutating func openBackupSheet() {
         pendingBackupPath = nil
+        pendingBackupNotice = nil
         showingBackupSheet = true
     }
 
     mutating func handleBackupExported(path: String?) {
+        handleBackupExported(path: path, notice: nil)
+    }
+
+    mutating func handleBackupExported(result: BackupExportResultDTO?) {
+        guard let result else {
+            handleBackupExported(path: nil, notice: nil)
+            return
+        }
+        var lines: [String] = []
+        if let path = result.path, !path.isEmpty {
+            lines.append(path)
+        }
+        if let moved = result.signInsMoved, !moved.isEmpty {
+            let names = moved.joined(separator: "、")
+            lines.append(String(localized: "已迁出单机登录：\(names)（本机已停止使用，请仅在一台电脑导入此文件）"))
+        }
+        if let stay = result.signInsStay, !stay.isEmpty {
+            let names = stay.joined(separator: "、")
+            lines.append(String(localized: "以下单机登录留在当前电脑：\(names)（在目标电脑请重新登录，或勾选「迁移单机订阅登录」）"))
+        }
+        let notice = lines.isEmpty ? nil : lines.joined(separator: "\n\n")
+        handleBackupExported(path: result.path, notice: notice)
+    }
+
+    private mutating func handleBackupExported(path: String?, notice: String?) {
         backupError = nil
         guard let path else {
             pendingBackupPath = nil
+            pendingBackupNotice = nil
             return
         }
         if showingBackupSheet {
             pendingBackupPath = path
+            pendingBackupNotice = notice
         } else {
             pendingBackupPath = nil
+            pendingBackupNotice = nil
             backupPath = path
+            backupNotice = notice
         }
     }
 
@@ -69,6 +101,8 @@ struct SettingsModalState: Sendable {
         if let pending = pendingBackupPath {
             pendingBackupPath = nil
             backupPath = pending
+            backupNotice = pendingBackupNotice
+            pendingBackupNotice = nil
         }
     }
 }
@@ -265,7 +299,12 @@ private struct SettingsAlertsModifier: ViewModifier {
                 String(localized: "备份已导出"),
                 isPresented: Binding(
                     get: { modals.backupPath != nil },
-                    set: { if !$0 { modals.backupPath = nil } }
+                    set: {
+                        if !$0 {
+                            modals.backupPath = nil
+                            modals.backupNotice = nil
+                        }
+                    }
                 )
             ) {
                 Button(String(localized: "复制路径")) {
@@ -273,12 +312,14 @@ private struct SettingsAlertsModifier: ViewModifier {
                         UIPasteboard.general.string = path
                     }
                     modals.backupPath = nil
+                    modals.backupNotice = nil
                 }
                 Button(String(localized: "完成"), role: .cancel) {
                     modals.backupPath = nil
+                    modals.backupNotice = nil
                 }
             } message: {
-                Text(modals.backupPath ?? "")
+                Text(modals.backupNotice ?? modals.backupPath ?? "")
             }
     }
 }
@@ -306,17 +347,18 @@ private struct SettingsSheetsModifier: ViewModifier {
                 }
             ) {
                 BackupExportSheet(
-                    onExport: { passphrase, keys, signIns, usage in
+                    onExportWithMove: { passphrase, keys, signIns, moveSignIns, usage in
                         guard let client = app.client else { return nil }
                         let result = await viewModel.exportBackup(
                             client: client,
                             passphrase: passphrase,
                             includeKeys: keys,
                             includeSignIns: signIns,
-                            includeUsage: usage
+                            includeUsage: usage,
+                            moveSignIns: moveSignIns
                         )
                         if let result {
-                            modals.handleBackupExported(path: result.path)
+                            modals.handleBackupExported(result: result)
                         } else {
                             modals.backupError = viewModel.errorMessage ?? String(localized: "导出失败")
                         }
@@ -1106,6 +1148,13 @@ private struct SettingsCodexGatewayModelsSubgroup: View {
         viewModel.settings
     }
 
+    private var compactWindowLabel: String {
+        if let at = settings?.compactAt, at > 0 {
+            return String(localized: "在 \(UsageDTO.formatTokens(at)) 处压缩")
+        }
+        return String(localized: "在 272K 处压缩")
+    }
+
     var body: some View {
         SettingsStringPickerRowView(
             title: String(localized: "生图默认分辨率"),
@@ -1121,12 +1170,43 @@ private struct SettingsCodexGatewayModelsSubgroup: View {
             ]
         )
         SettingsRowDividerView()
-        SettingsToggleRowView(
-            title: String(localized: "完整上下文窗口"),
-            subtitle: String(localized: "告知 Agent 模型的完整窗口，而不是可用工作窗口"),
+        SettingsStringPickerRowView(
+            title: String(localized: "长对话窗口"),
+            subtitle: String(localized: "控制告知 Agent 的上下文窗口：工作窗口压缩、模型默认窗口或最大完整窗口"),
             icon: "rectangle.expand.vertical",
             tint: MagpieTheme.cyan,
-            isOn: SettingsBindings.bool(from: settings, key: "fullContext", fallback: false, onSet: onUpdateBool)
+            selection: Binding(
+                get: {
+                    if settings?.fullContext == true {
+                        return settings?.defaultWindow == true ? "default" : "full"
+                    }
+                    return "compact"
+                },
+                set: { mode in
+                    guard let client = app.client else { return }
+                    MagpieHaptics.light()
+                    Task {
+                        let ok: Bool
+                        switch mode {
+                        case "default":
+                            ok = await viewModel.setFullContext(client: client, on: true, defaultWindow: true)
+                        case "full":
+                            ok = await viewModel.setFullContext(client: client, on: true, defaultWindow: false)
+                        default:
+                            ok = await viewModel.setFullContext(client: client, on: false, defaultWindow: false)
+                        }
+                        if ok, let updated = viewModel.settings {
+                            app.syncSettings(updated)
+                            MagpieHaptics.success()
+                        }
+                    }
+                }
+            ),
+            options: [
+                ("compact", compactWindowLabel),
+                ("default", String(localized: "默认窗口")),
+                ("full", String(localized: "完整窗口"))
+            ]
         )
         SettingsRowDividerView()
         SettingsToggleRowView(
@@ -2428,12 +2508,23 @@ private struct DavsyncSheet: View {
 // MARK: - 备份导出面板
 
 struct BackupExportSheet: View {
-    let onExport: (String, Bool, Bool, Bool) async -> BackupExportResultDTO?
+    let onExportWithMove: (String, Bool, Bool, Bool, Bool) async -> BackupExportResultDTO?
+
+    init(onExportWithMove: @escaping (String, Bool, Bool, Bool, Bool) async -> BackupExportResultDTO?) {
+        self.onExportWithMove = onExportWithMove
+    }
+
+    init(onExport: @escaping (String, Bool, Bool, Bool) async -> BackupExportResultDTO?) {
+        self.onExportWithMove = { pass, keys, signIns, _, usage in
+            await onExport(pass, keys, signIns, usage)
+        }
+    }
 
     @Environment(\.dismiss) private var dismiss
     @State private var passphrase = ""
     @State private var includeKeys = true
     @State private var includeSignIns = false
+    @State private var moveSignIns = false
     @State private var includeUsage = true
     @State private var working = false
     @State private var errorMessage: String?
@@ -2452,6 +2543,19 @@ struct BackupExportSheet: View {
                 Section {
                     Toggle(String(localized: "包含提供方密钥"), isOn: $includeKeys)
                     Toggle(String(localized: "包含订阅登录状态"), isOn: $includeSignIns)
+                        .onChange(of: includeSignIns) { _, on in
+                            if !on { moveSignIns = false }
+                        }
+                    if includeSignIns {
+                        Toggle(isOn: $moveSignIns) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(String(localized: "迁移单机订阅登录到备份文件"))
+                                Text(String(localized: "WorkBuddy、Qoder CN、CodeArts、MiniMax Code 等单机令牌将移入文件，导出后本机停止使用"))
+                                    .font(.caption2)
+                                    .foregroundStyle(MagpieTheme.amber)
+                            }
+                        }
+                    }
                     Toggle(String(localized: "包含用量历史"), isOn: $includeUsage)
                 } footer: {
                     Text(String(localized: "备份写入服务器 Downloads 文件夹；完成后显示保存路径。"))
@@ -2489,14 +2593,14 @@ struct BackupExportSheet: View {
             }
         }
         .interactiveDismissDisabled(working)
-        .presentationDetents([.height(430), .medium, .large])
+        .presentationDetents([.height(500), .medium, .large])
     }
 
     private func export() {
         working = true
         errorMessage = nil
         Task {
-            let result = await onExport(passphrase, includeKeys, includeSignIns, includeUsage)
+            let result = await onExportWithMove(passphrase, includeKeys, includeSignIns, includeSignIns && moveSignIns, includeUsage)
             working = false
             if result != nil {
                 dismiss()
@@ -2738,9 +2842,16 @@ struct SettingsAgentTuningSheet: View {
     @State private var resetDaysMost = 0
     @State private var resetWaitHours = 0
     @State private var compactPcts: [String: Int] = [:]
+    @State private var agentCompactModes: [String: String] = [:]
+    @State private var agentCompactAtDrafts: [String: String] = [:]
     @State private var primed = false
 
     private let compactAgents = ["codex", "claude", "grok", "qwen"]
+    private let windowCompactAgents: [(id: String, name: String)] = [
+        ("codex", "Codex"),
+        ("claude", "Claude Code"),
+        ("grok", "Grok Build")
+    ]
     private var current: SettingsDTO? { viewModel.settings ?? app.state?.settings }
 
     static func clamped(_ value: Int?, in range: ClosedRange<Int>, fallback: Int = 0) -> Int {
@@ -2792,6 +2903,49 @@ struct SettingsAgentTuningSheet: View {
                 }
 
                 Section {
+                    ForEach(windowCompactAgents, id: \.id) { item in
+                        let mode = agentCompactModes[item.id] ?? "follow"
+                        VStack(alignment: .leading, spacing: 6) {
+                            Picker(item.name, selection: Binding(
+                                get: { agentCompactModes[item.id] ?? "follow" },
+                                set: { next in
+                                    agentCompactModes[item.id] = next
+                                    applyAgentCompact(agent: item.id, mode: next)
+                                }
+                            )) {
+                                Text(item.id == "grok" ? String(localized: "跟随全局（Grok 默认窗口）") : String(localized: "跟随全局")).tag("follow")
+                                Text(String(localized: "按阈值压缩")).tag("compact")
+                                Text(String(localized: "默认窗口")).tag("default")
+                                Text(String(localized: "完整窗口")).tag("full")
+                            }
+
+                            if mode == "compact" {
+                                HStack {
+                                    TextField(
+                                        String(localized: "压缩阈值（Token，0=工作窗口 272K）"),
+                                        text: Binding(
+                                            get: { agentCompactAtDrafts[item.id] ?? "" },
+                                            set: { agentCompactAtDrafts[item.id] = $0 }
+                                        )
+                                    )
+                                    .keyboardType(.numberPad)
+                                    .font(.caption)
+                                    Button(String(localized: "应用")) {
+                                        applyAgentCompact(agent: item.id, mode: "compact")
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.small)
+                                }
+                            }
+                        }
+                    }
+                } header: {
+                    Text(String(localized: "各 Agent 长对话窗口"))
+                } footer: {
+                    Text(String(localized: "默认窗口告知模型列表的常规上下文；完整窗口告知模型最大上限；按阈值压缩则限制工作窗口大小。"))
+                }
+
+                Section {
                     ForEach(compactAgents, id: \.self) { agent in
                         let pct = Self.clamped(compactPcts[agent], in: 0...100)
                         Stepper(
@@ -2835,8 +2989,47 @@ struct SettingsAgentTuningSheet: View {
                     safePcts[key] = Self.clamped(value, in: 0...100)
                 }
                 compactPcts = safePcts
+                var modes: [String: String] = [:]
+                var drafts: [String: String] = [:]
+                for item in windowCompactAgents {
+                    if let cfg = current.agentCompacts?[item.id] {
+                        if cfg.full == true {
+                            modes[item.id] = cfg.defaultWindow == true ? "default" : "full"
+                        } else {
+                            modes[item.id] = "compact"
+                            if let at = cfg.at, at > 0 {
+                                drafts[item.id] = "\(at)"
+                            }
+                        }
+                    } else {
+                        modes[item.id] = "follow"
+                    }
+                }
+                agentCompactModes = modes
+                agentCompactAtDrafts = drafts
             }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private func applyAgentCompact(agent: String, mode: String) {
+        guard let client = app.client else { return }
+        let at = Int((agentCompactAtDrafts[agent] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+        Task {
+            let ok: Bool
+            switch mode {
+            case "follow":
+                ok = await viewModel.setAgentCompact(client: client, agent: agent, own: false, full: false, defaultWindow: false, at: 0)
+            case "default":
+                ok = await viewModel.setAgentCompact(client: client, agent: agent, own: true, full: true, defaultWindow: true, at: 0)
+            case "full":
+                ok = await viewModel.setAgentCompact(client: client, agent: agent, own: true, full: true, defaultWindow: false, at: 0)
+            default:
+                ok = await viewModel.setAgentCompact(client: client, agent: agent, own: true, full: false, defaultWindow: false, at: max(0, at))
+            }
+            if ok, let updated = viewModel.settings {
+                app.syncSettings(updated)
+            }
+        }
     }
 }

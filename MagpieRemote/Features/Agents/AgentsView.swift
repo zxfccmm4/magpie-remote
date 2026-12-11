@@ -16,6 +16,7 @@ struct AgentsView: View {
     @State private var renameProfileText = ""
     @State private var showingAgentOrder = false
     @State private var showingCLIManager = false
+    @State private var showingAddClaudeFolder = false
     @State private var showingServers = false
     @State private var navPath = NavigationPath()
     @State private var didPushInitialAgent = false
@@ -89,7 +90,10 @@ struct AgentsView: View {
                                             },
                                             onDisconnectOffline: {
                                                 disconnectOffline(agent)
-                                            }
+                                            },
+                                            onAddClaudeFolder: agent.id == "claude" ? {
+                                                showingAddClaudeFolder = true
+                                            } : nil
                                         )
                                     }
                                     .matchedTransitionSource(id: agent.id, in: zoomNamespace)
@@ -192,6 +196,13 @@ struct AgentsView: View {
                             Label(String(localized: "立即检查配置漂移"), systemImage: "stethoscope")
                         }
                         Divider()
+                        if agents.contains(where: { $0.id == "claude" }) {
+                            Button {
+                                showingAddClaudeFolder = true
+                            } label: {
+                                Label(String(localized: "添加另一个 Claude Code…"), systemImage: "folder.badge.plus")
+                            }
+                        }
                         Button {
                             showingAgentOrder = true
                         } label: {
@@ -247,6 +258,9 @@ struct AgentsView: View {
             }
             .sheet(isPresented: $showingCLIManager) {
                 AgentCLIManagerSheet(viewModel: viewModel)
+            }
+            .sheet(isPresented: $showingAddClaudeFolder) {
+                ClaudeFolderAddSheet(viewModel: viewModel)
             }
             .sheet(isPresented: $showingServers) {
                 ServerSwitcherSheet()
@@ -351,11 +365,18 @@ struct AgentsView: View {
                                     Text(winTitle)
                                         .font(.system(size: 10))
                                         .foregroundStyle(MagpieTheme.textMuted)
-                                    ProgressView(value: min(window.percentUsed, 100), total: 100)
-                                        .tint(window.percentUsed > 80 ? MagpieTheme.red : MagpieTheme.accent)
-                                    Text(String(format: "%.0f%%", window.percentUsed))
-                                        .font(.system(size: 9.5, design: .monospaced))
-                                        .foregroundStyle(MagpieTheme.textMuted)
+                                    if let walletText = window.formattedWalletBalance {
+                                        Spacer()
+                                        Text(walletText)
+                                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                            .foregroundStyle(MagpieTheme.green)
+                                    } else {
+                                        ProgressView(value: min(window.percentUsed, 100), total: 100)
+                                            .tint(window.percentUsed > 80 ? MagpieTheme.red : MagpieTheme.accent)
+                                        Text(String(format: "%.0f%%", window.percentUsed))
+                                            .font(.system(size: 9.5, design: .monospaced))
+                                            .foregroundStyle(MagpieTheme.textMuted)
+                                    }
                                 }
                             } else {
                                 Text(quota.user.map { "\(quota.provider) · \(MagpiePrivacyMask.maskAccount($0, isMasked: true))" } ?? quota.provider)
@@ -713,6 +734,7 @@ private struct AgentCard: View {
     var onCopyCommand: () -> Void
     var onRestart: () -> Void
     var onDisconnectOffline: () -> Void
+    var onAddClaudeFolder: (() -> Void)? = nil
 
     private var primaryModel: String {
         agent.fields.first { $0.key == "model" }?.value ?? ""
@@ -859,6 +881,11 @@ private struct AgentCard: View {
             if agent.drift?.field != nil {
                 Button(action: onReapply) {
                     Label(String(localized: "重新应用设置"), systemImage: "arrow.counterclockwise")
+                }
+            }
+            if let onAddClaudeFolder {
+                Button(action: onAddClaudeFolder) {
+                    Label(String(localized: "添加另一个 Claude Code…"), systemImage: "folder.badge.plus")
                 }
             }
             Button(action: onRestart) {

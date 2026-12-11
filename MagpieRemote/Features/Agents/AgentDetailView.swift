@@ -4,10 +4,19 @@ import UIKit
 /// Agent 详情：字段编辑器（model / effort / opus / sonnet …），支持切换模型、接入控制与行操作。
 struct AgentDetailView: View {
     let agentID: String
+
+    var body: some View {
+        AgentDetailContent(agentID: agentID)
+    }
+}
+
+private struct AgentDetailContent: View {
+    let agentID: String
     @Environment(AppModel.self) private var app
     @State private var actionVM = AgentsViewModel()
     @State private var actionMessage: String?
     @State private var showingDisconnectPreview = false
+    @State private var showingAddClaudeFolder = false
     @State private var liveDrift: AgentDriftDetailDTO?
 
     private var agent: AgentDTO? {
@@ -78,85 +87,13 @@ struct AgentDetailView: View {
 
                     upstreamAgentHintsCard(agent)
 
-                    // MARK: - 字段列表卡片
-                    if !agent.fields.isEmpty {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(String(localized: "配置字段"))
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(MagpieTheme.textMuted)
-
-                            VStack(spacing: 0) {
-                                ForEach(Array(agent.fields.enumerated()), id: \.element.id) { index, field in
-                                    AgentPluginSettingRow(
-                                        agentID: agentID,
-                                        field: field,
-                                        actionVM: actionVM,
-                                        onMessage: { actionMessage = $0 }
-                                    )
-
-                                    if index < agent.fields.count - 1 {
-                                        Divider()
-                                            .background(MagpieTheme.borderSubtle)
-                                    }
-                                }
-                            }
-                            .magpieCard(padding: 0)
-                        }
-                    }
-
-                    // MARK: - 高级设置（用户自己的字段）
-                    if let own = agent.own, !own.isEmpty {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(String(localized: "高级设置"))
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(MagpieTheme.textMuted)
-
-                            VStack(spacing: 0) {
-                                ForEach(Array(own.enumerated()), id: \.element.id) { index, field in
-                                    AgentPluginSettingRow(
-                                        agentID: agentID,
-                                        field: field,
-                                        actionVM: actionVM,
-                                        onMessage: { actionMessage = $0 }
-                                    )
-
-                                    if index < own.count - 1 {
-                                        Divider()
-                                            .background(MagpieTheme.borderSubtle)
-                                    }
-                                }
-                            }
-                            .magpieCard(padding: 0)
-                        }
-                    }
-
-                    // MARK: - Agent 环境变量管理
-                    AgentEnvSectionView(agentID: agentID)
-
-                    if agent.cliMissing == true {
-                        HStack(spacing: 8) {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                            Text(String(localized: "已找到配置文件，但未检测到对应的 CLI。安装后即可通过 magpie 启动。"))
-                                .font(.caption)
-                            Spacer(minLength: 0)
-                        }
-                        .foregroundStyle(MagpieTheme.amber)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .magpieCard(padding: 12)
-                    }
-
-                    // MARK: - 配置文件路径信息
-                    if let path = agent.path {
-                        HStack(spacing: 6) {
-                            Image(systemName: "doc.text")
-                                .font(.caption)
-                            Text(String(localized: "配置源：\(path)"))
-                                .font(.caption)
-                        }
-                        .foregroundStyle(MagpieTheme.textMuted)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 4)
-                    }
+                    // MARK: - 字段列表与配置路径（拆分为独立轻量子视图，控制 AgentDetailView.Body 栈体积）
+                    AgentDetailFieldsSection(
+                        agentID: agentID,
+                        agent: agent,
+                        actionVM: actionVM,
+                        onMessage: { actionMessage = $0 }
+                    )
                 }
             }
             .padding(.horizontal, 16)
@@ -189,13 +126,18 @@ struct AgentDetailView: View {
                 liveDrift = actionVM.drifts[agentID]
             }
         }
-        .sheet(isPresented: $showingDisconnectPreview) {
-            if let agent {
-                AgentDisconnectPreviewSheet(agent: agent, viewModel: actionVM) {
-                    agentAction(agent.id, action: "disconnect")
+        .modifier(
+            AgentDetailSheetsModifier(
+                agent: agent,
+                actionVM: actionVM,
+                showingDisconnectPreview: $showingDisconnectPreview,
+                showingAddClaudeFolder: $showingAddClaudeFolder,
+                onDisconnect: { agentAction($0, action: "disconnect") },
+                onAddedClaudeFolder: { addedID in
+                    actionMessage = String(localized: "已添加独立 Claude Code 实例：\(addedID)。")
                 }
-            }
-        }
+            )
+        )
     }
 
     // MARK: - 行操作
@@ -230,7 +172,17 @@ struct AgentDetailView: View {
                 ) {
                     restartAgent(agent)
                 }
-                if agent.wired == true {
+                if agent.id == "claude" {
+                actionButton(
+                    String(localized: "添加另一个 Claude Code…"),
+                    icon: "folder.badge.plus",
+                    tint: MagpieTheme.purple
+                ) {
+                    showingAddClaudeFolder = true
+                }
+            }
+
+            if agent.wired == true {
                     actionButton(
                         String(localized: "断开离线副本"),
                         icon: "wifi.slash",
@@ -246,6 +198,16 @@ struct AgentDetailView: View {
                     ) {
                         agentAction(agent.id, action: "connect")
                     }
+                }
+            }
+
+            if agent.id == "claude" {
+                actionButton(
+                    String(localized: "添加另一个 Claude Code…"),
+                    icon: "folder.badge.plus",
+                    tint: MagpieTheme.purple
+                ) {
+                    showingAddClaudeFolder = true
                 }
             }
 
@@ -465,7 +427,17 @@ struct AgentDetailView: View {
                         .font(.title3.weight(.bold))
                         .foregroundStyle(MagpieTheme.textPrimary)
 
-                    if agent.wired == true {
+                    if agent.id == "claude" {
+                actionButton(
+                    String(localized: "添加另一个 Claude Code…"),
+                    icon: "folder.badge.plus",
+                    tint: MagpieTheme.purple
+                ) {
+                    showingAddClaudeFolder = true
+                }
+            }
+
+            if agent.wired == true {
                         Text(String(localized: "已接入 magpie"))
                             .font(.caption2.weight(.bold))
                             .padding(.horizontal, 6)
@@ -512,5 +484,117 @@ struct AgentDetailView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
+    }
+}
+
+private struct AgentDetailFieldsSection: View {
+    let agentID: String
+    let agent: AgentDTO
+    var actionVM: AgentsViewModel
+    let onMessage: (String?) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if !agent.fields.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(String(localized: "配置字段"))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(MagpieTheme.textMuted)
+
+                    VStack(spacing: 0) {
+                        ForEach(Array(agent.fields.enumerated()), id: \.element.id) { index, field in
+                            AgentPluginSettingRow(
+                                agentID: agentID,
+                                field: field,
+                                actionVM: actionVM,
+                                onMessage: onMessage
+                            )
+
+                            if index < agent.fields.count - 1 {
+                                Divider()
+                                    .background(MagpieTheme.borderSubtle)
+                            }
+                        }
+                    }
+                    .magpieCard(padding: 0)
+                }
+            }
+
+            if let own = agent.own, !own.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(String(localized: "高级设置"))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(MagpieTheme.textMuted)
+
+                    VStack(spacing: 0) {
+                        ForEach(Array(own.enumerated()), id: \.element.id) { index, field in
+                            AgentPluginSettingRow(
+                                agentID: agentID,
+                                field: field,
+                                actionVM: actionVM,
+                                onMessage: onMessage
+                            )
+
+                            if index < own.count - 1 {
+                                Divider()
+                                    .background(MagpieTheme.borderSubtle)
+                            }
+                        }
+                    }
+                    .magpieCard(padding: 0)
+                }
+            }
+
+            AgentEnvSectionView(agentID: agentID)
+
+            if agent.cliMissing == true {
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                    Text(String(localized: "已找到配置文件，但未检测到对应的 CLI。安装后即可通过 magpie 启动。"))
+                        .font(.caption)
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(MagpieTheme.amber)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .magpieCard(padding: 12)
+            }
+
+            if let path = agent.path {
+                HStack(spacing: 6) {
+                    Image(systemName: "doc.text")
+                        .font(.caption)
+                    Text(String(localized: "配置源：\(path)"))
+                        .font(.caption)
+                }
+                .foregroundStyle(MagpieTheme.textMuted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 4)
+            }
+        }
+    }
+}
+
+private struct AgentDetailSheetsModifier: ViewModifier {
+    let agent: AgentDTO?
+    var actionVM: AgentsViewModel
+    @Binding var showingDisconnectPreview: Bool
+    @Binding var showingAddClaudeFolder: Bool
+    let onDisconnect: (String) -> Void
+    let onAddedClaudeFolder: (String) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: $showingDisconnectPreview) {
+                if let agent {
+                    AgentDisconnectPreviewSheet(agent: agent, viewModel: actionVM) {
+                        onDisconnect(agent.id)
+                    }
+                }
+            }
+            .sheet(isPresented: $showingAddClaudeFolder) {
+                ClaudeFolderAddSheet(viewModel: actionVM) { addedID in
+                    onAddedClaudeFolder(addedID)
+                }
+            }
     }
 }

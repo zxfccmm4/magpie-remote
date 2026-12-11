@@ -38,6 +38,8 @@ struct GroupDTO: Codable, Sendable, Identifiable, Hashable {
     var id: String
     var ref: String
     var name: String
+    /// 用户自定义的对外展示 ID（Agent 看到 `group/<listedAs>` 而非 `group/<id>`）。
+    var listedAs: String?
     var note: String?
     var members: [String]?
     var former: [String]?
@@ -94,7 +96,7 @@ struct GroupDTO: Codable, Sendable, Identifiable, Hashable {
     var corrections: [GroupCorrectedDTO]?
 
     enum CodingKeys: String, CodingKey {
-        case id, ref, name, note, members, former, match, matched, placed
+        case id, ref, name, listedAs, note, members, former, match, matched, placed
         case routing, affinity, classifier, classifierMore, intentSure, classifyPrompt, classifyImage
         case effort, template, rules, pick, review, unlists, sink, noSink, firstToken, patience
         case off, disabled, keys, accounts, compact, levels, fast, ultra, speed, standard, noReroute, weights, effortMaps
@@ -108,6 +110,7 @@ struct GroupDTO: Codable, Sendable, Identifiable, Hashable {
         self.id = decodedID
         self.ref = (try? c.decodeIfPresent(String.self, forKey: .ref)) ?? (decodedID.isEmpty ? "" : "group/\(decodedID)")
         self.name = (try? c.decodeIfPresent(String.self, forKey: .name)) ?? decodedID
+        self.listedAs = try? c.decodeIfPresent(String.self, forKey: .listedAs)
         self.note = try? c.decodeIfPresent(String.self, forKey: .note)
         self.members = try? c.decodeIfPresent([String].self, forKey: .members)
         self.former = try? c.decodeIfPresent([String].self, forKey: .former)
@@ -189,6 +192,7 @@ struct GroupDTO: Codable, Sendable, Identifiable, Hashable {
         GroupDraft(
             id: id,
             name: name,
+            listedAs: listedAs ?? "",
             members: orderedMembers,
             routing: (routing?.isEmpty == false) ? routing! : "smart",
             affinity: affinity ?? "",
@@ -211,6 +215,7 @@ struct GroupDTO: Codable, Sendable, Identifiable, Hashable {
 struct GroupDraft: Sendable, Equatable {
     var id: String
     var name: String
+    var listedAs: String = ""
     var members: [String]
     var routing: String
     var affinity: String
@@ -517,6 +522,7 @@ struct GroupImportedGroupDTO: Codable, Sendable, Hashable {
 struct GroupSaveRequest: Encodable, Sendable {
     var id: String
     var name: String
+    var listedAs: String? = nil
     var members: [String]
     var routing: String
     var affinity: String
@@ -566,6 +572,7 @@ struct GroupSaveRequest: Encodable, Sendable {
         return GroupSaveRequest(
             id: group.id,
             name: group.name,
+            listedAs: group.listedAs,
             members: namedMembers,
             routing: group.routing ?? "",
             affinity: group.affinity ?? "",
@@ -614,10 +621,12 @@ struct GroupSaveRequest: Encodable, Sendable {
         let keptFast = editing?.fast?.filter { memberSet.contains($0) }
         let fastSet = Set(keptFast ?? [])
         let normalizedRouting = draft.routing == "smart" ? "" : draft.routing
+        let trimmedListedAs = draft.listedAs.trimmingCharacters(in: .whitespacesAndNewlines)
 
         return GroupSaveRequest(
             id: draft.id,
             name: draft.name,
+            listedAs: trimmedListedAs,
             members: namedMembers,
             routing: normalizedRouting,
             affinity: draft.affinity,
@@ -662,6 +671,7 @@ struct GroupSaveRequest: Encodable, Sendable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(id, forKey: .id)
         try c.encode(name, forKey: .name)
+        try c.encodeIfPresent(listedAs, forKey: .listedAs)
         try c.encode(members, forKey: .members)
         try c.encode(routing, forKey: .routing)
         try c.encode(affinity, forKey: .affinity)
@@ -702,7 +712,7 @@ struct GroupSaveRequest: Encodable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, members, routing, affinity, unlists, sink, keys, accounts
+        case id, name, listedAs, members, routing, affinity, unlists, sink, keys, accounts
         case classifier, classifierMore, classifyPrompt, rules, from
         case note, match, placed, noSink, firstToken, patience, off, pick, review
         case intentSure, effort, context, compact, levels, fast, ultra, speed, standard, noReroute

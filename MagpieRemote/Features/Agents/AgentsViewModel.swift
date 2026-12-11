@@ -359,6 +359,30 @@ final class AgentsViewModel {
         }
     }
 
+    /// 创建另一个独立配置目录的 Claude Code（`~/.claude-<name>`，`POST /api/agents/claude-folder`）。
+    func createClaudeFolder(
+        client: MagpieAPIClient,
+        app: AppModel,
+        name: String
+    ) async -> String? {
+        isSaving = true
+        saveError = nil
+        defer { isSaving = false }
+        do {
+            struct Body: Encodable { let Name: String }
+            let newState: StateDTO = try await client.send(
+                .post("/api/agents/claude-folder", body: Body(Name: name)),
+                as: StateDTO.self
+            )
+            app.apply(newState)
+            MagpieHaptics.success()
+            return newState.added ?? "claude#\(name)"
+        } catch {
+            saveError = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return nil
+        }
+    }
+
     private func stateAction(client: MagpieAPIClient, path: String) async -> Bool {
         do {
             _ = try await client.sendData(Endpoint.post(path))
@@ -367,5 +391,33 @@ final class AgentsViewModel {
             saveError = (error as? APIError)?.errorDescription ?? error.localizedDescription
             return false
         }
+    }
+}
+
+/// 校验新增 Claude Code 独立目录名称（对齐上游 `internal/agent/claude_dirs.go`）。
+enum ClaudeFolderValidator {
+    static let reserved: Set<String> = ["default", "launch", "magpie-desktop"]
+
+    static func normalized(_ raw: String) -> String {
+        raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    static func validationError(for raw: String) -> String? {
+        let name = normalized(raw)
+        if name.isEmpty { return nil }
+        if reserved.contains(name) {
+            return String(localized: "该名称已被保留，请换一个名称。")
+        }
+        let range = NSRange(name.startIndex..<name.endIndex, in: name)
+        guard let regex = try? NSRegularExpression(pattern: "^[a-z0-9][a-z0-9_-]{0,31}$"),
+              regex.firstMatch(in: name, range: range) != nil else {
+            return String(localized: "仅支持小写字母、数字、- 和 _，须以字母或数字开头（最多 32 位）。")
+        }
+        return nil
+    }
+
+    static func isValid(_ raw: String) -> Bool {
+        let name = normalized(raw)
+        return !name.isEmpty && validationError(for: name) == nil
     }
 }

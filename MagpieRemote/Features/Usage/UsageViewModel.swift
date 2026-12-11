@@ -850,4 +850,93 @@ final class UsageViewModel {
             return false
         }
     }
+
+    /// 为未知调用方设置或清除自定义展示名称与图标（`POST /api/usage/arrange` 带 `look`，a6dc8abd）。
+    func setClientLook(
+        client: MagpieAPIClient,
+        app: AppModel,
+        clientKey: String,
+        name: String,
+        icon: String = ""
+    ) async -> Bool {
+        isOperating = true
+        errorMessage = nil
+        defer { isOperating = false }
+        struct LookPayload: Encodable {
+            let client: String
+            let name: String
+            let icon: String
+        }
+        struct Body: Encodable {
+            let look: LookPayload
+        }
+        do {
+            let trimmed = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(48))
+            let updated: SettingsDTO = try await client.send(
+                .post("/api/usage/arrange", body: Body(look: LookPayload(client: clientKey, name: trimmed, icon: icon))),
+                as: SettingsDTO.self
+            )
+            app.syncSettings(updated)
+            await load(client: client, resetLedger: true)
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
+    func fetchModelPrice(client: MagpieAPIClient, model: String) async -> ModelPriceResponseDTO? {
+        try? await client.send(
+            .get("/api/model-price", query: [URLQueryItem(name: "model", value: model)]),
+            as: ModelPriceResponseDTO.self
+        )
+    }
+
+    func fetchModelPriceKnownModels(client: MagpieAPIClient) async -> [ModelPriceLikeDTO] {
+        (try? await client.send(.get("/api/model-price/models"), as: [ModelPriceLikeDTO].self)) ?? []
+    }
+
+    func saveModelPriceLike(client: MagpieAPIClient, model: String, like: String) async -> Bool {
+        isOperating = true
+        errorMessage = nil
+        defer { isOperating = false }
+        struct Body: Encodable {
+            let model: String
+            let like: String
+        }
+        do {
+            _ = try await client.sendData(try Endpoint.post("/api/model-price", body: Body(model: model, like: like)))
+            await load(client: client)
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
+    func resetModelPrice(client: MagpieAPIClient, model: String) async -> Bool {
+        isOperating = true
+        errorMessage = nil
+        defer { isOperating = false }
+        struct Body: Encodable {
+            let model: String
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(model, forKey: .model)
+                try c.encodeNil(forKey: .price)
+            }
+            enum CodingKeys: String, CodingKey { case model, price }
+        }
+        do {
+            _ = try await client.sendData(try Endpoint.post("/api/model-price", body: Body(model: model)))
+            await load(client: client)
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
 }

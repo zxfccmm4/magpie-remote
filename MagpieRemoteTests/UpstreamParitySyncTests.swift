@@ -851,4 +851,223 @@ final class UpstreamParitySyncTests: XCTestCase {
         XCTAssertEqual(MagpieIconView.resolveAssetName(for: "wox", name: "Wox"), "wox")
         XCTAssertEqual(MagpieIconView.resolveAssetName(for: "paseo", name: "Paseo"), "paseo")
     }
+
+    // MARK: - 10. 上游 v0.1.6067..v0.1.6236 完整能力同步测试
+
+    @MainActor
+    func testUpstreamV6236ProviderDTOsCapFormattingAndRegexGroups() throws {
+        // 1. ProviderDTO 新增字段、小数配额上限、密钥类型化余额、临时暂停、Claude 独立账号、DeepSeek 原生抓网页
+        let providerJSON = """
+        {
+          "id": "claude-sub",
+          "name": "Claude Sub",
+          "off": true,
+          "offUntil": "2026-12-13T08:00:00Z",
+          "isolated": true,
+          "hiddenApiModels": ["text-embedding-3-small"],
+          "balanceQuery": true,
+          "balanceFound": "https://relay.example.com/v1/credits",
+          "balanceFoundField": "remaining",
+          "balanceProbe": true,
+          "balanceUndetected": false,
+          "nativeFetch": true,
+          "takesNativeFetch": true,
+          "accountCaps": {"acct-1": 99.5},
+          "accountWindowCaps": {"acct-1": {"five_hour": 85.5, "seven_day": 99.9}},
+          "keyList": [
+            {
+              "id": "k0",
+              "name": "Primary",
+              "masked": "sk-***1",
+              "offUntil": "2026-12-12T12:00:00Z",
+              "usageCap": true,
+              "balance": {
+                "set": 150.0,
+                "spent": 29.5,
+                "left": 120.5,
+                "currency": "USD"
+              }
+            }
+          ]
+        }
+        """.data(using: .utf8)!
+        let provider = try JSONDecoder().decode(ProviderDTO.self, from: providerJSON)
+        XCTAssertEqual(provider.offUntil, "2026-12-13T08:00:00Z")
+        XCTAssertEqual(provider.isolated, true)
+        XCTAssertEqual(provider.hiddenApiModels, ["text-embedding-3-small"])
+        XCTAssertEqual(provider.balanceQuery, true)
+        XCTAssertEqual(provider.balanceFound, "https://relay.example.com/v1/credits")
+        XCTAssertEqual(provider.balanceFoundField, "remaining")
+        XCTAssertEqual(provider.balanceProbe, true)
+        XCTAssertEqual(provider.nativeFetch, true)
+        XCTAssertEqual(provider.takesNativeFetch, true)
+        XCTAssertEqual(provider.accountCaps?["acct-1"] ?? 0, 99.5, accuracy: 0.0001)
+        XCTAssertEqual(provider.accountWindowCaps?["acct-1"]?["seven_day"] ?? 0, 99.9, accuracy: 0.0001)
+        XCTAssertEqual(provider.keyList?.first?.offUntil, "2026-12-12T12:00:00Z")
+        XCTAssertEqual(provider.keyList?.first?.balance?.set ?? 0, 150.0, accuracy: 0.0001)
+        XCTAssertEqual(provider.keyList?.first?.balance?.left ?? 0, 120.5, accuracy: 0.0001)
+        XCTAssertEqual(provider.keyList?.first?.balance?.symbol, "$")
+
+        // 2. 小数上限格式化与解析（0.1–99.9，逗号小数点、尾随 %、非法值拦截）
+        XCTAssertEqual(ProviderCapFormat.formatPercent(99.5), "99.5%")
+        XCTAssertEqual(ProviderCapFormat.formatPercent(80.0), "80%")
+        XCTAssertEqual(ProviderCapFormat.parse("99.5%"), 99.5)
+        XCTAssertEqual(ProviderCapFormat.parse("0,5"), 0.5)
+        XCTAssertNil(ProviderCapFormat.parse("0"))
+        XCTAssertNil(ProviderCapFormat.parse("100"))
+        XCTAssertEqual(ProviderCapFormat.parse("100", allowHundred: true), 100)
+        XCTAssertNil(ProviderCapFormat.parse("99.55"))
+
+        // 3. 多密钥测试响应 decoding
+        let testRespJSON = """
+        {
+          "results": [{"protocol": "chat", "model": "gpt-5", "ok": true, "ms": 320}],
+          "keys": [
+            {"id": "k0", "name": "Primary", "results": [{"protocol": "chat", "model": "gpt-5", "ok": true, "ms": 210}]},
+            {"id": "k1", "name": "Backup", "results": [{"protocol": "chat", "model": "gpt-5", "ok": false, "error": "401 unauthorized"}]}
+          ]
+        }
+        """.data(using: .utf8)!
+        let testResp = try JSONDecoder().decode(ProviderTestResponseDTO.self, from: testRespJSON)
+        XCTAssertEqual(testResp.keys?.count, 2)
+        XCTAssertEqual(testResp.keys?.first?.isDead, false)
+        XCTAssertEqual(testResp.keys?.last?.isDead, true)
+        XCTAssertEqual(testResp.keys?.last?.results.first?.error, "401 unauthorized")
+
+        // 4. 正则分组（显式成员优先、大小写无关正则匹配、先匹配分组胜出、out 排除、非法正则不崩溃）
+        let pOpenAI = try JSONDecoder().decode(ProviderDTO.self, from: Data(#"{"id":"openai","name":"OpenAI"}"#.utf8))
+        let pRelayA = try JSONDecoder().decode(ProviderDTO.self, from: Data(#"{"id":"relay-a","name":"Relay A"}"#.utf8))
+        let pAcme = try JSONDecoder().decode(ProviderDTO.self, from: Data(#"{"id":"acme","name":"ACME Relay"}"#.utf8))
+        let pRelayB = try JSONDecoder().decode(ProviderDTO.self, from: Data(#"{"id":"relay-b","name":"Relay B"}"#.utf8))
+        let pAnthropic = try JSONDecoder().decode(ProviderDTO.self, from: Data(#"{"id":"anthropic","name":"Anthropic"}"#.utf8))
+
+        let gRelays = ProviderGroupDTO(id: "g-relays", name: "Relays", members: [], match: "relay", out: ["relay-b"])
+        let gOther = ProviderGroupDTO(id: "g-other", name: "Other", members: ["anthropic", "relay-a"], match: nil, out: nil)
+        let gBad = ProviderGroupDTO(id: "g-bad", name: "Broken", members: [], match: "relay(", out: nil)
+        XCTAssertTrue(ProviderGroupDTO.isValidRegex(gRelays.trimmedMatch))
+        XCTAssertFalse(ProviderGroupDTO.isValidRegex(gBad.trimmedMatch))
+
+        let resolved = ProviderGroupDTO.resolvedMembers(
+            groups: [gRelays, gOther, gBad],
+            providers: [pOpenAI, pRelayA, pAcme, pRelayB, pAnthropic]
+        )
+        XCTAssertEqual(resolved.byGroupID["g-relays"]?.map(\.id), ["acme"])
+        XCTAssertEqual(resolved.byGroupID["g-other"]?.map(\.id), ["relay-a", "anthropic"])
+        XCTAssertEqual(resolved.ungrouped.map(\.id), ["openai", "relay-b"])
+    }
+
+    @MainActor
+    func testUpstreamV6236AgentsGroupsUsageSettingsBackupLibraryAndIcons() throws {
+        // 1. Claude 多配置目录校验 + FieldDTO.note + StateDTO.added
+        XCTAssertTrue(ClaudeFolderValidator.isValid("work"))
+        XCTAssertTrue(ClaudeFolderValidator.isValid("team_01-a"))
+        XCTAssertFalse(ClaudeFolderValidator.isValid("default"))
+        XCTAssertFalse(ClaudeFolderValidator.isValid("launch"))
+        XCTAssertFalse(ClaudeFolderValidator.isValid("magpie-desktop"))
+        XCTAssertFalse(ClaudeFolderValidator.isValid("-bad"))
+        XCTAssertFalse(ClaudeFolderValidator.isValid("has space"))
+
+        let field = try JSONDecoder().decode(FieldDTO.self, from: Data(#"{"key":"mode","label":"Mode","kind":"choice","value":"auto","note":"Applies on next run"}"#.utf8))
+        XCTAssertEqual(field.note, "Applies on next run")
+        let state = try JSONDecoder().decode(StateDTO.self, from: Data(#"{"agents":[],"added":"claude-work"}"#.utf8))
+        XCTAssertEqual(state.added, "claude-work")
+
+        // 2. GroupDTO.listedAs + GroupSaveRequest 编码保留
+        let group = try JSONDecoder().decode(GroupDTO.self, from: Data(#"{"id":"fast","name":"Fast","listedAs":"coding-fast"}"#.utf8))
+        XCTAssertEqual(group.listedAs, "coding-fast")
+        let reorderReq = GroupSaveRequest.reordering(group: group, members: [])
+        let encodedReorder = try JSONEncoder().encode(reorderReq)
+        let reorderObj = try XCTUnwrap(JSONSerialization.jsonObject(with: encodedReorder) as? [String: Any])
+        XCTAssertEqual(reorderObj["listedAs"] as? String, "coding-fast")
+
+        // 3. ModelPriceResponseDTO like / likely
+        let priceJSON = """
+        {
+          "model": "relay/my-claude-sonnet",
+          "in": 3.0,
+          "out": 15.0,
+          "like": {"model": "claude-sonnet-4-5", "in": 3.0, "out": 15.0, "custom": false},
+          "likely": {"model": "claude-sonnet-4-5", "in": 3.0, "out": 15.0}
+        }
+        """.data(using: .utf8)!
+        let price = try JSONDecoder().decode(ModelPriceResponseDTO.self, from: priceJSON)
+        XCTAssertEqual(price.like?.model, "claude-sonnet-4-5")
+        XCTAssertEqual(price.likely?.model, "claude-sonnet-4-5")
+
+        // 4. QuotaWindowDTO 钱包窗口 & UsageGroupDTO 低缓存命中标红
+        let walletWin = try JSONDecoder().decode(
+            QuotaItemDTO.QuotaWindowDTO.self,
+            from: Data(#"{"name":"Balance","balance":18.75,"unit":"$"}"#.utf8)
+        )
+        XCTAssertTrue(walletWin.isWalletWindow)
+        XCTAssertEqual(walletWin.formattedWalletBalance, "$18.75")
+
+        let lowCacheGroup = try JSONDecoder().decode(
+            UsageGroupDTO.self,
+            from: Data(#"{"id":"m1","calls":10,"input":800,"cache_read":200}"#.utf8)
+        )
+        XCTAssertEqual(lowCacheGroup.cacheHitRate ?? 0, 0.2, accuracy: 0.0001)
+        XCTAssertTrue(lowCacheGroup.isLowCacheHit)
+
+        let fewCallsGroup = try JSONDecoder().decode(
+            UsageGroupDTO.self,
+            from: Data(#"{"id":"m2","calls":3,"input":800,"cache_read":100}"#.utf8)
+        )
+        XCTAssertFalse(fewCallsGroup.isLowCacheHit)
+
+        // 5. SettingsDTO 3 态窗口 + clientLooks + 备份导出/导入（PascalCase & camelCase）
+        let settingsJSON = """
+        {
+          "fullContext": true,
+          "defaultWindow": true,
+          "compactAt": 200000,
+          "agentCompacts": {
+            "codex": {"full": true, "default": true},
+            "claude": {"full": false, "at": 180000}
+          },
+          "clientLooks": {
+            "my-cli": {"name": "My Custom CLI", "icon": "terminal"}
+          }
+        }
+        """.data(using: .utf8)!
+        let settings = try JSONDecoder().decode(SettingsDTO.self, from: settingsJSON)
+        XCTAssertEqual(settings.defaultWindow, true)
+        XCTAssertEqual(settings.compactAt, 200000)
+        XCTAssertEqual(settings.agentCompacts?["codex"]?.defaultWindow, true)
+        XCTAssertEqual(settings.agentCompacts?["claude"]?.at, 180000)
+        XCTAssertEqual(settings.clientLooks?["my-cli"]?.name, "My Custom CLI")
+
+        let exportResp = try JSONDecoder().decode(
+            BackupExportResultDTO.self,
+            from: Data(#"{"path":"~/Downloads/magpie.bak","signInsStay":["Qoder"],"signInsMoved":["WorkBuddy","MiniMax Code"],"agentFiles":2}"#.utf8)
+        )
+        XCTAssertEqual(exportResp.signInsStay, ["Qoder"])
+        XCTAssertEqual(exportResp.signInsMoved, ["WorkBuddy", "MiniMax Code"])
+        XCTAssertEqual(exportResp.agentFiles, 2)
+
+        let importResp = try JSONDecoder().decode(
+            BackupImportResultDTO.self,
+            from: Data(#"{"SignIns":{"Added":3,"Updated":1,"Kept":0,"Stay":["WorkBuddy"]},"SignInsLocked":false}"#.utf8)
+        )
+        XCTAssertEqual(importResp.signIns?.added, 3)
+        XCTAssertEqual(importResp.signIns?.updated, 1)
+        XCTAssertEqual(importResp.signIns?.stay, ["WorkBuddy"])
+        XCTAssertEqual(importResp.signInsLocked, false)
+
+        // 6. LibraryDTO projects + LibraryAgentDTO.projectSkills + LibraryServerDTO.dead + Juggler 图标
+        let libJSON = """
+        {
+          "agents": [{"id":"claude","name":"Claude Code","projectSkills":".claude/skills"}],
+          "servers": [{"name":"magpie-web-search","transport":"http","dead":["web_search"]}],
+          "projects": [{"dir":"/Users/dev/app","name":"app","skills":{"review":["claude"]}}]
+        }
+        """.data(using: .utf8)!
+        let lib = try JSONDecoder().decode(LibraryDTO.self, from: libJSON)
+        XCTAssertEqual(lib.agents?.first?.supportsProjectSkills, true)
+        XCTAssertEqual(lib.servers?.first?.dead, ["web_search"])
+        XCTAssertEqual(lib.projects?.first?.displayName, "app")
+        XCTAssertEqual(lib.projects?.first?.skills?["review"], ["claude"])
+
+        XCTAssertEqual(MagpieIconView.resolveAssetName(for: "juggler", name: "Juggler"), "juggler")
+    }
 }

@@ -1158,3 +1158,238 @@ struct LibraryShareMarketSheet: View {
         }
     }
 }
+
+// MARK: - 5. 按项目查看与配置技能（`POST /api/library/projects/skills`）
+
+struct LibrarySkillsByProjectSheet: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    var viewModel: LibraryViewModel
+
+    @State private var editingProject: LibraryProjectDTO?
+
+    private var projects: [LibraryProjectDTO] { viewModel.library?.projects ?? [] }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if projects.isEmpty {
+                    ContentUnavailableView(
+                        String(localized: "暂无项目"),
+                        systemImage: "folder",
+                        description: Text(String(localized: "在服务端 Library 中添加项目目录后，可在此按项目配置技能。"))
+                    )
+                } else {
+                    ForEach(projects) { project in
+                        let assigned = (project.skills ?? [:]).keys.sorted()
+                        Section {
+                            if assigned.isEmpty {
+                                Text(String(localized: "暂未为该项目单独配置技能"))
+                                    .font(.caption)
+                                    .foregroundStyle(MagpieTheme.textMuted)
+                            } else {
+                                ForEach(assigned, id: \.self) { skillName in
+                                    let agents = project.skills?[skillName] ?? []
+                                    HStack(spacing: 8) {
+                                        Text(skillName)
+                                            .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                                            .foregroundStyle(MagpieTheme.textPrimary)
+                                        Spacer()
+                                        Text(agents.map { viewModel.agentName($0) }.joined(separator: "、"))
+                                            .font(.caption2)
+                                            .foregroundStyle(MagpieTheme.textSecondary)
+                                            .lineLimit(1)
+                                    }
+                                    .swipeActions(edge: .trailing) {
+                                        Button(role: .destructive) {
+                                            guard let client = app.client else { return }
+                                            Task {
+                                                _ = await viewModel.setProjectSkills(
+                                                    client: client,
+                                                    dir: project.dir,
+                                                    names: [skillName],
+                                                    agents: []
+                                                )
+                                            }
+                                        } label: {
+                                            Label(String(localized: "移出"), systemImage: "trash")
+                                        }
+                                    }
+                                }
+                            }
+
+                            Button {
+                                editingProject = project
+                            } label: {
+                                Label(String(localized: "配置项目技能…"), systemImage: "slider.horizontal.3")
+                                    .font(.caption.weight(.semibold))
+                            }
+                        } header: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(project.displayName)
+                                Text(project.dir)
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .foregroundStyle(MagpieTheme.textMuted)
+                                    .textCase(nil)
+                            }
+                        }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle(String(localized: "按项目查看技能"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(String(localized: "完成")) { dismiss() }
+                }
+            }
+            .sheet(item: $editingProject) { project in
+                LibraryProjectSkillsEditorSheet(project: project, viewModel: viewModel)
+            }
+        }
+    }
+}
+
+private struct LibraryProjectSkillsEditorSheet: View {
+    let project: LibraryProjectDTO
+    var viewModel: LibraryViewModel
+
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var selectedSkills: Set<String> = []
+    @State private var selectedAgents: Set<String> = []
+    @State private var primed = false
+    @State private var saving = false
+
+    private var allSkills: [LibrarySkillDTO] { viewModel.library?.skills ?? [] }
+    private var capableAgents: [LibraryAgentDTO] { viewModel.projectSkillAgents }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    if allSkills.isEmpty {
+                        Text(String(localized: "知识库暂无技能"))
+                            .font(.caption)
+                            .foregroundStyle(MagpieTheme.textMuted)
+                    } else {
+                        ForEach(allSkills) { skill in
+                            Button {
+                                if selectedSkills.contains(skill.name) {
+                                    selectedSkills.remove(skill.name)
+                                } else {
+                                    selectedSkills.insert(skill.name)
+                                }
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(skill.name)
+                                            .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                                            .foregroundStyle(MagpieTheme.textPrimary)
+                                        if !skill.description.isEmpty {
+                                            Text(skill.description)
+                                                .font(.caption2)
+                                                .foregroundStyle(MagpieTheme.textSecondary)
+                                                .lineLimit(1)
+                                        }
+                                    }
+                                    Spacer()
+                                    if selectedSkills.contains(skill.name) {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .foregroundStyle(MagpieTheme.accent)
+                                    } else {
+                                        Image(systemName: "circle")
+                                            .foregroundStyle(MagpieTheme.textMuted)
+                                    }
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                } header: {
+                    Text(String(localized: "选择技能"))
+                }
+
+                Section {
+                    if capableAgents.isEmpty {
+                        Text(String(localized: "当前没有支持项目级技能目录的 Agent"))
+                            .font(.caption)
+                            .foregroundStyle(MagpieTheme.textMuted)
+                    } else {
+                        ForEach(capableAgents) { agent in
+                            Toggle(isOn: Binding(
+                                get: { selectedAgents.contains(agent.id) },
+                                set: { on in
+                                    if on { selectedAgents.insert(agent.id) }
+                                    else { selectedAgents.remove(agent.id) }
+                                }
+                            )) {
+                                HStack(spacing: 8) {
+                                    MagpieIconView(icon: agent.icon, name: agent.displayName, size: 20, cornerRadius: 5)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(agent.displayName)
+                                            .font(.subheadline)
+                                        if let folder = agent.projectSkills, !folder.isEmpty {
+                                            Text(folder)
+                                                .font(.system(size: 10, design: .monospaced))
+                                                .foregroundStyle(MagpieTheme.textMuted)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } header: {
+                    Text(String(localized: "生效 Agent"))
+                } footer: {
+                    Text(String(localized: "取消勾选全部 Agent 后保存，将把选中技能移出该项目。"))
+                }
+            }
+            .navigationTitle(project.displayName)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "取消")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
+                        save()
+                    } label: {
+                        if saving { ProgressView().controlSize(.small) }
+                        else { Text(String(localized: "应用")).fontWeight(.semibold) }
+                    }
+                    .disabled(saving || selectedSkills.isEmpty)
+                }
+            }
+            .onAppear {
+                guard !primed else { return }
+                primed = true
+                let existing = project.skills ?? [:]
+                selectedSkills = Set(existing.keys)
+                let usedAgents = Set(existing.values.flatMap { $0 })
+                if !usedAgents.isEmpty {
+                    selectedAgents = usedAgents
+                } else {
+                    selectedAgents = Set(capableAgents.map(\.id))
+                }
+            }
+        }
+    }
+
+    private func save() {
+        guard let client = app.client else { return }
+        saving = true
+        Task {
+            let ok = await viewModel.setProjectSkills(
+                client: client,
+                dir: project.dir,
+                names: selectedSkills.sorted(),
+                agents: selectedAgents.sorted()
+            )
+            saving = false
+            if ok { dismiss() }
+        }
+    }
+}

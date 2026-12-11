@@ -500,7 +500,8 @@ final class SettingsViewModel {
         passphrase: String,
         includeKeys: Bool,
         includeSignIns: Bool,
-        includeUsage: Bool = true
+        includeUsage: Bool = true,
+        moveSignIns: Bool = false
     ) async -> BackupExportResultDTO? {
         isSaving = true
         errorMessage = nil
@@ -510,12 +511,19 @@ final class SettingsViewModel {
                 let Pass: String
                 let Keys: Bool
                 let SignIns: Bool
+                let MoveSignIns: Bool
                 let Usage: Bool
             }
             return try await client.send(
                 .post(
                     "/api/backup/export",
-                    body: Body(Pass: passphrase, Keys: includeKeys, SignIns: includeSignIns, Usage: includeUsage)
+                    body: Body(
+                        Pass: passphrase,
+                        Keys: includeKeys,
+                        SignIns: includeSignIns,
+                        MoveSignIns: includeSignIns && moveSignIns,
+                        Usage: includeUsage
+                    )
                 ),
                 as: BackupExportResultDTO.self,
                 timeout: 180
@@ -592,7 +600,7 @@ final class SettingsViewModel {
         usage: Bool,
         signIns: Bool,
         agentFiles: Bool
-    ) async -> Bool {
+    ) async -> BackupImportResultDTO? {
         isSaving = true
         errorMessage = nil
         defer { isSaving = false }
@@ -621,13 +629,14 @@ final class SettingsViewModel {
                 SignIns: signIns,
                 AgentFiles: agentFiles
             )
-            _ = try await client.sendData(try Endpoint.post("/api/backup/import", body: body), timeout: 120)
+            let data = try await client.sendData(try Endpoint.post("/api/backup/import", body: body), timeout: 120)
+            let result = (try? JSONDecoder().decode(BackupImportResultDTO.self, from: data)) ?? BackupImportResultDTO()
             await load(client: client)
             MagpieHaptics.success()
-            return true
+            return result
         } catch {
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
-            return false
+            return nil
         }
     }
 
@@ -840,9 +849,51 @@ final class SettingsViewModel {
         return await postSettingsEndpoint(client: client, path: "/api/settings/savings", body: Body(on: on))
     }
 
-    func setFullContext(client: MagpieAPIClient, on: Bool) async -> Bool {
-        struct Body: Encodable { let On: Bool }
-        return await postSettingsEndpoint(client: client, path: "/api/settings/full-context", body: Body(On: on))
+    func setFullContext(
+        client: MagpieAPIClient,
+        on: Bool,
+        defaultWindow: Bool = false,
+        at: Int? = nil
+    ) async -> Bool {
+        struct Body: Encodable {
+            let On: Bool
+            let Default: Bool
+            let At: Int?
+        }
+        return await postSettingsEndpoint(
+            client: client,
+            path: "/api/settings/full-context",
+            body: Body(On: on, Default: on && defaultWindow, At: on ? nil : at)
+        )
+    }
+
+    /// 按 Agent 覆盖长对话窗口模式（`POST /api/settings/agent-compact`）。
+    func setAgentCompact(
+        client: MagpieAPIClient,
+        agent: String,
+        own: Bool,
+        full: Bool,
+        defaultWindow: Bool,
+        at: Int
+    ) async -> Bool {
+        struct Body: Encodable {
+            let Agent: String
+            let Own: Bool
+            let Full: Bool
+            let Default: Bool
+            let At: Int
+        }
+        return await postSettingsEndpoint(
+            client: client,
+            path: "/api/settings/agent-compact",
+            body: Body(
+                Agent: agent,
+                Own: own,
+                Full: full,
+                Default: full && defaultWindow,
+                At: full ? 0 : max(0, at)
+            )
+        )
     }
 
     func setContextCap(client: MagpieAPIClient, cap: Int) async -> Bool {

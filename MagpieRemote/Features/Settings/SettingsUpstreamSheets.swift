@@ -9,6 +9,7 @@ struct SettingsHelperModelsSheet: View {
     @Bindable var viewModel: SettingsViewModel
 
     @State private var contextCapDraft = ""
+    @State private var compactAtDraft = ""
     @State private var fallbackFontDraft = ""
 
     private var st: SettingsDTO? {
@@ -128,13 +129,27 @@ struct SettingsHelperModelsSheet: View {
                         get: { st?.noAccountDiscovery ?? false },
                         set: { updateSetting("noAccountDiscovery", $0) }
                     ))
-                    Toggle(String(localized: "保留全量上下文（关闭截断）"), isOn: Binding(
-                        get: { st?.fullContext ?? false },
-                        set: { on in
-                            guard let client = app.client else { return }
-                            Task { _ = await viewModel.setFullContext(client: client, on: on) }
+                    Picker(String(localized: "长对话窗口"), selection: Binding(
+                        get: { currentLongContextMode },
+                        set: { mode in
+                            applyLongContextMode(mode)
                         }
-                    ))
+                    )) {
+                        Text(compactOptionLabel).tag("compact")
+                        Text(String(localized: "默认窗口")).tag("default")
+                        Text(String(localized: "完整窗口")).tag("full")
+                    }
+                    if currentLongContextMode == "compact" {
+                        HStack {
+                            TextField(String(localized: "压缩阈值（Token，0=工作窗口 272K）"), text: $compactAtDraft)
+                                .keyboardType(.numberPad)
+                            Button(String(localized: "应用")) {
+                                applyLongContextMode("compact")
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
+                    }
                 } header: {
                     Text(String(localized: "网关与界面偏好"))
                 }
@@ -200,7 +215,43 @@ struct SettingsHelperModelsSheet: View {
                 if let cap = st?.contextCap, cap > 0 {
                     contextCapDraft = "\(cap)"
                 }
+                if let at = st?.compactAt, at > 0 {
+                    compactAtDraft = "\(at)"
+                }
                 fallbackFontDraft = st?.fallbackFont ?? ""
+            }
+        }
+    }
+
+    private var currentLongContextMode: String {
+        if st?.fullContext == true {
+            return st?.defaultWindow == true ? "default" : "full"
+        }
+        return "compact"
+    }
+
+    private var compactOptionLabel: String {
+        if let at = st?.compactAt, at > 0 {
+            return String(localized: "在 \(UsageDTO.formatTokens(at)) 处压缩")
+        }
+        return String(localized: "在 272K 处压缩")
+    }
+
+    private func applyLongContextMode(_ mode: String) {
+        guard let client = app.client else { return }
+        let at = Int(compactAtDraft.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+        Task {
+            let ok: Bool
+            switch mode {
+            case "default":
+                ok = await viewModel.setFullContext(client: client, on: true, defaultWindow: true)
+            case "full":
+                ok = await viewModel.setFullContext(client: client, on: true, defaultWindow: false)
+            default:
+                ok = await viewModel.setFullContext(client: client, on: false, defaultWindow: false, at: max(0, at))
+            }
+            if ok, let updated = viewModel.settings {
+                app.syncSettings(updated)
             }
         }
     }
