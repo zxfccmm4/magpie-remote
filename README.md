@@ -65,6 +65,7 @@ magpie web --addr 0.0.0.0:3426 --lan --no-open
 ### 2. Install Magpie Remote
 
 - **GitHub Releases (recommended)** — After a new version is published, GitHub Actions builds `MagpieRemote.ipa`. Download it from the [latest Release](../../releases/latest) and sideload it with **TrollStore**, **AltStore**, or **SideStore**.
+- **AltStore / SideStore source** — Add `https://github.com/zxfccmm4/magpie-remote/releases/latest/download/altstore-source.json` as a source to get update notifications and one-tap updates.
 - **Build locally** — Follow "Build from source" below to deploy to a device or simulator with Xcode.
 
 ### 3. Connect your instance
