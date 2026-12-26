@@ -36,14 +36,14 @@
 
 ## 🆕 What's New in v0.7.0
 
-Synced with upstream [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.7577`** (from `v0.1.7217`):
+Synced with upstream [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.7753`** (from `v0.1.7217`):
 
-- **Served Check & Contract Compatibility** — Updated `ProviderDTO.servedCheck` to accept both upstream `Int` account counts and legacy `Bool`, fixed `DavSyncStatusDTO.notice` object decoding, and added optional DTO parity fields across providers, gateway keys, groups, and cloud sync.
-- **Backup Plugin Confirmation Flow** — Integrated `POST /api/backup/look` before `POST /api/backup/import` with selectable plugin installation, backward-compatible fallback for older servers, and full `plugins` / `pluginsSkipped` / `pluginsLeft` / `pluginErrors` reporting.
-- **Providers** — Upgraded cooldown policy to three modes (quota or rate limit / quota only / never), added subscription `displayName` editing with `vendorName` search, `onlyAgents` allowlist management, account window **Keep pace** toggles, and xAI refused-conversation notices with one-tap **Try now** (`POST /api/gateway/unrest`).
-- **Gateway Keys** — Added per-key reasoning effort range limits (`efforts-key`) and daily Skydive minute quotas (`skydive-key`) with live badges.
-- **Groups, Routing & Sessions** — Folded manually disabled user routing groups, surfaced media/retrieval models (`embedding`, `rerank`, `speech`, `transcription`, `video`) in member pickers, added token-limit pause rule helper, aligned media routing explanations, and added the cross-agent **All** (`agent=*`) session view with composite `(agent, id)` selection keys.
-- **Sync & Plugins** — Added custom `User-Agent` configuration for S3/WebDAV sync, pre-install ban-risk badges matching upstream `riskmark.js`, and registry wait host indicators.
+- **iPhone Compact Shell Fix (#9)** — Refactored `MagpieCompactShellController` to host live page containers directly inside `UITabBarController` (preserving SwiftUI hosting instances across pin/overflow changes), resolving overlap between `.searchable` bars and the floating Liquid Glass `UITabBar`.
+- **Group Sharing, Conflict Guard & Weights** — Added share management tokens, auto-update toggle, overwrite-from-local (`over`), `GroupInUse` deletion conflict parsing, `weightTenths` with empty-map stripping (`weights` / `weightTenths`), and rich import overwrite previews (`serves`/`of`, `models`, `unnamed`, `was → to`).
+- **Library Safety, Found Plugins & LAN Artifacts** — Added confirmation retry (`seen`) when skill or Claude plugin installs return security warnings, native installed plugin scans (`GET /api/library/check/found-plugins`), stale summary-model cleanup in Bili settings, and Artifact LAN sharing toggles with copyable URLs.
+- **Sessions, Usage & Quota Controls** — Added cross-computer session labels (create/toggle) and dropped unused `effort` queries on session management; added `computer` (`remotes`) and `label` filters plus direct page jump in the usage ledger; added `claudeReads`, `cardColumns`, `checkinAlertOff`, and `credits` line toggle in Settings.
+- **Providers, Gateway, Routing & Sync** — Upgraded provider listing to 3 states (`all` / `hideGrouped` / `only through groups`); added Gateway key `USAGE` sharing permission (`usage-key`); surfaced `sessionsFull` / `sessionsFree` and `Persistent` route indicators; added cloud sync toggles for redacted `sessionTitles` and `artifacts` plus `pluginsStay` notice.
+- **Baseline Parity (`v0.1.7217 → v0.1.7577`)** — Includes `servedCheck` `Int`/`Bool` compatibility, `DavSyncStatusDTO.notice` object decoding, `POST /api/backup/look` plugin confirmation flow, 3-state provider cooldowns, `onlyAgents`, `Keep pace`, xAI `unrest`, per-key effort/Skydive quotas, cross-agent `All` sessions, custom sync `User-Agent`, and plugin ban-risk badges.
 
 ## v0.6.0 Highlights
 
