@@ -367,6 +367,9 @@ struct UsageLedgerDTO: Codable, Sendable {
     var speeds: [UsageModelSpeedDTO]?
     var providerSpeeds: [UsageProviderSpeedDTO]?
     var tools: [UsageToolCallsDTO]?
+    /// 远端 magpie 计算机状态（`#6211`）与会话标签汇总。
+    var remotes: [UsageRemoteStateDTO]?
+    var labels: [SessionLabelCountDTO]?
 
     enum CodingKeys: String, CodingKey {
         case rows, total, offset, bucket, day, period
@@ -376,8 +379,20 @@ struct UsageLedgerDTO: Codable, Sendable {
         case cost, unpriced, agents, providers, accounts, callerKeys
         case speeds
         case providerSpeeds = "provider_speeds"
-        case tools
+        case tools, remotes, labels
     }
+}
+
+struct UsageRemoteStateDTO: Codable, Sendable, Identifiable, Hashable {
+    var provider: String
+    var name: String
+    var key: String?
+    var computer: String?
+    var state: String
+    var at: String?
+    var reading: Bool?
+
+    var id: String { provider }
 }
 
 struct UsageLedgerRowDTO: Codable, Sendable, Identifiable {
@@ -414,6 +429,8 @@ struct UsageLedgerRowDTO: Codable, Sendable, Identifiable {
     var callerKeyLabel: String?
     var access: String?
     var canceled: Bool?
+    var labels: [String]?
+    var title: String?
 
     var id: String {
         "\(routeId ?? 0)-\(time ?? "")-\(model ?? "")-\(input ?? 0)"
@@ -472,6 +489,7 @@ struct UsageLedgerRowDTO: Codable, Sendable, Identifiable {
         case ttft = "ttft_ms"
         case source
         case callerKeyId, callerKeyLabel, access, canceled
+        case labels, title
     }
 }
 

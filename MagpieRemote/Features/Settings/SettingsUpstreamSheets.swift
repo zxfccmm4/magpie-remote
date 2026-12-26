@@ -82,6 +82,61 @@ struct SettingsHelperModelsSheet: View {
                 }
 
                 Section {
+                    modelPickerRow(
+                        title: String(localized: "Codex 会话标题"),
+                        current: st?.codexTitles ?? "",
+                        autoLabel: nil,
+                        missing: missingPick(for: st?.codexTitles),
+                        options: st?.titleModels ?? []
+                    ) { model in
+                        updateCodexSideJob(model: model) { vm, client, m in
+                            await vm.setCodexTitles(client: client, model: m)
+                        }
+                    }
+
+                    modelPickerRow(
+                        title: String(localized: "Codex 会话简介"),
+                        current: st?.codexDescriptions ?? "",
+                        autoLabel: nil,
+                        missing: missingPick(for: st?.codexDescriptions),
+                        options: st?.titleModels ?? []
+                    ) { model in
+                        updateCodexSideJob(model: model) { vm, client, m in
+                            await vm.setCodexDescriptions(client: client, model: m)
+                        }
+                    }
+
+                    modelPickerRow(
+                        title: String(localized: "Codex 输入预测"),
+                        current: st?.codexPredictions ?? "",
+                        autoLabel: nil,
+                        missing: missingPick(for: st?.codexPredictions),
+                        options: st?.titleModels ?? []
+                    ) { model in
+                        updateCodexSideJob(model: model) { vm, client, m in
+                            await vm.setCodexPredictions(client: client, model: m)
+                        }
+                    }
+
+                    modelPickerRow(
+                        title: String(localized: "Codex 自动审查"),
+                        current: st?.codexAutoReview ?? "",
+                        autoLabel: nil,
+                        missing: missingPick(for: st?.codexAutoReview),
+                        options: st?.titleModels ?? [],
+                        allowOff: false
+                    ) { model in
+                        updateCodexSideJob(model: model) { vm, client, m in
+                            await vm.setCodexAutoReview(client: client, model: m)
+                        }
+                    }
+                } header: {
+                    Text(String(localized: "Codex 副任务模型"))
+                } footer: {
+                    Text(String(localized: "每个副任务均走独立保存接口；选择「自动」时按 Codex 默认模型发送，若原模型已失效会通过 picksMissing 提示。"))
+                }
+
+                Section {
                     Toggle(String(localized: "简洁输出模式 (Concise Output)"), isOn: Binding(
                         get: { st?.conciseOutput ?? false },
                         set: { updateSetting("conciseOutput", $0) }
@@ -264,6 +319,24 @@ struct SettingsHelperModelsSheet: View {
         return "off"
     }
 
+    private func missingPick(for raw: String?) -> String? {
+        guard let raw, !raw.isEmpty, st?.picksMissing?.contains(raw) == true else { return nil }
+        return raw
+    }
+
+    private func updateCodexSideJob(
+        model: String,
+        action: @escaping (SettingsViewModel, MagpieAPIClient, String) async -> Void
+    ) {
+        guard let client = app.client else { return }
+        Task {
+            await action(viewModel, client, model)
+            if let updated = viewModel.settings {
+                app.syncSettings(updated)
+            }
+        }
+    }
+
     @ViewBuilder
     private func modelPickerRow(
         title: String,
@@ -271,6 +344,7 @@ struct SettingsHelperModelsSheet: View {
         autoLabel: String?,
         missing: String?,
         options: [ModelRefOptionDTO],
+        allowOff: Bool = true,
         onPick: @escaping (String) -> Void
     ) -> some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -283,7 +357,9 @@ struct SettingsHelperModelsSheet: View {
                         ? String(localized: "自动 (\(autoLabel!))")
                         : String(localized: "自动")
                 ).tag("")
-                Text(String(localized: "停用")).tag("off")
+                if allowOff {
+                    Text(String(localized: "停用")).tag("off")
+                }
                 ForEach(options) { opt in
                     Text(opt.providerName.map { "\(opt.displayName) · \($0)" } ?? opt.displayName)
                         .tag(opt.id)
@@ -517,6 +593,8 @@ struct SettingsCloudSyncSheet: View {
     @State private var syncLibrary = true
     @State private var syncMemory = true
     @State private var syncUsage = false
+    @State private var syncSessionTitles = false
+    @State private var syncArtifacts = false
     @State private var syncSignIns = false
     @State private var autoMinutes = 30
     @State private var followServer = false
@@ -600,7 +678,36 @@ struct SettingsCloudSyncSheet: View {
                         Toggle(String(localized: "同步知识库 (Skills / MCP)"), isOn: $syncLibrary)
                         Toggle(String(localized: "同步记忆库 (Memory)"), isOn: $syncMemory)
                         Toggle(String(localized: "同步用量统计"), isOn: $syncUsage)
+                        if syncUsage {
+                            Toggle(String(localized: "附带脱敏后的会话标题"), isOn: $syncSessionTitles)
+                            if let left = status?.titlesLeft, !left.isEmpty {
+                                Text(left)
+                                    .font(.caption2)
+                                    .foregroundStyle(MagpieTheme.amber)
+                            }
+                        }
+                        Toggle(String(localized: "同步产物 (Artifacts)"), isOn: $syncArtifacts)
+                        if syncArtifacts, let said = status?.artifactsSaid {
+                            if let err = said.error, !err.isEmpty {
+                                Text(err).font(.caption2).foregroundStyle(MagpieTheme.red)
+                            }
+                            if let tooBig = said.tooBig, !tooBig.isEmpty {
+                                Text(String(localized: "体积过大未同步：\(tooBig.joined(separator: "、"))"))
+                                    .font(.caption2)
+                                    .foregroundStyle(MagpieTheme.amber)
+                            }
+                            if let left = said.left, left > 0 {
+                                Text(String(localized: "尚有 \(left) 个产物待下次同步"))
+                                    .font(.caption2)
+                                    .foregroundStyle(MagpieTheme.textMuted)
+                            }
+                        }
                         Toggle(String(localized: "加密同步订阅登录态"), isOn: $syncSignIns)
+                        if let stay = status?.pluginsStay, !stay.isEmpty {
+                            Text(String(localized: "仅保留在本机（不随远端删除）：\(stay.joined(separator: "、"))"))
+                                .font(.caption2)
+                                .foregroundStyle(MagpieTheme.textMuted)
+                        }
                         Toggle(String(localized: "仅跟随云端（本机只拉取不上传）"), isOn: $followServer)
                         Picker(String(localized: "自动同步间隔"), selection: $autoMinutes) {
                             Text(String(localized: "手动")).tag(0)
@@ -747,6 +854,8 @@ struct SettingsCloudSyncSheet: View {
         syncLibrary = s.library ?? true
         syncMemory = s.memory ?? true
         syncUsage = s.usage ?? false
+        syncSessionTitles = s.sessionTitles ?? false
+        syncArtifacts = s.artifacts ?? false
         syncSignIns = s.signIns ?? false
         autoMinutes = s.auto ?? 30
         followServer = s.followServer ?? false
@@ -762,6 +871,8 @@ struct SettingsCloudSyncSheet: View {
             "library": syncLibrary,
             "memory": syncMemory,
             "usage": syncUsage,
+            "sessionTitles": syncSessionTitles,
+            "artifacts": syncArtifacts,
             "signIns": syncSignIns,
             "followServer": followServer
         ]

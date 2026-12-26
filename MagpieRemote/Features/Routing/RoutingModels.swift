@@ -184,6 +184,8 @@ struct GatewayRouteDTO: Decodable, Sendable, Identifiable, Hashable {
     var tries: [GatewayTryDTO]?
     var usage: [GatewayUsageItemDTO]?
     var prompt: GatewayPromptDTO?
+    /// `Effort` 为 `"disabled"` 但实际在 Responses 协议下请求了 Codex 的 Persistent 模式。
+    var persistent: Bool?
 
     /// 解码时解析一次的时间，供排序、分组与渲染复用，避免反复创建 ISO8601 formatter。
     private(set) var parsedDate: Date?
@@ -195,7 +197,7 @@ struct GatewayRouteDTO: Decodable, Sendable, Identifiable, Hashable {
         case session
         case sessionTitle
         case parentSession = "parent_session"
-        case moved, served, firstReasoning, reasoningHidden, archive, tries, usage, prompt
+        case moved, served, firstReasoning, reasoningHidden, archive, tries, usage, prompt, persistent
     }
 
     init(from decoder: Decoder) throws {
@@ -232,6 +234,7 @@ struct GatewayRouteDTO: Decodable, Sendable, Identifiable, Hashable {
         self.tries = try? c.decodeIfPresent([GatewayTryDTO].self, forKey: .tries)
         self.usage = try? c.decodeIfPresent([GatewayUsageItemDTO].self, forKey: .usage)
         self.prompt = try? c.decodeIfPresent(GatewayPromptDTO.self, forKey: .prompt)
+        self.persistent = try? c.decodeIfPresent(Bool.self, forKey: .persistent)
     }
 
     /// 实际发往上游厂商的模型 ID（当与 `model` 不同时展示，upstream `Try.Wire`）。
@@ -366,12 +369,16 @@ struct GatewayWeighedDTO: Codable, Sendable, Identifiable, Hashable {
     var credits: Bool?
     var creditsLast: Bool?
     var price: GatewaySeatPriceDTO?
+    /// 并发会话已满跳过提示与预计空闲时间。
+    var sessionsFull: Int?
+    var sessionsFree: String?
 
     enum CodingKeys: String, CodingKey {
         case id, provider, name, icon, who, kind, model, fixed, fast, ultra, fallback
         case rest, balance, routing, why, used, known, reserve, aside, agent
         case plan, amount, limit, unit, due, renews, soon, lapse, rank, shared
         case context, lateTtft, lateTps, credits, creditsLast, price
+        case sessionsFull, sessionsFree
     }
 
     init(from decoder: Decoder) throws {
@@ -412,6 +419,8 @@ struct GatewayWeighedDTO: Codable, Sendable, Identifiable, Hashable {
         self.credits = try? c.decodeIfPresent(Bool.self, forKey: .credits)
         self.creditsLast = try? c.decodeIfPresent(Bool.self, forKey: .creditsLast)
         self.price = try? c.decodeIfPresent(GatewaySeatPriceDTO.self, forKey: .price)
+        self.sessionsFull = try? c.decodeIfPresent(Int.self, forKey: .sessionsFull)
+        self.sessionsFree = try? c.decodeIfPresent(String.self, forKey: .sessionsFree)
     }
 
     var usedPercent: Int? {
@@ -885,6 +894,23 @@ final class RoutingViewModel {
         return try? await client.send(.get("/api/gateway/remote-plan", query: query), as: JSONValue.self)
     }
 
+    /// 获取强类型的 Remote magpie 远端规划（含 `rests` / `resting` / `rest`）。
+    func fetchRemotePlanModel(
+        client: MagpieAPIClient,
+        provider: String,
+        model: String,
+        key: String? = nil,
+        fresh: Bool = false
+    ) async -> GatewayRemotePlanDTO? {
+        var query = [
+            URLQueryItem(name: "provider", value: provider),
+            URLQueryItem(name: "model", value: model)
+        ]
+        if let key, !key.isEmpty { query.append(URLQueryItem(name: "key", value: key)) }
+        if fresh { query.append(URLQueryItem(name: "fresh", value: "1")) }
+        return try? await client.send(.get("/api/gateway/remote-plan", query: query), as: GatewayRemotePlanDTO.self)
+    }
+
     /// `GET /api/archive?date=<date>&id=<id>` 读取归档的请求/响应预览。
     func fetchArchive(client: MagpieAPIClient, archiveRef: String) async throws -> ArchivePreviewDTO {
         let parts = archiveRef.split(separator: "/", maxSplits: 1)
@@ -1146,4 +1172,34 @@ enum RoutingFormat {
         }
         return String(localized: "\(agentName) 请求 \(modelName)，由 \(prov) 成功应答，耗时 \(ms)。")
     }
+}
+
+// MARK: - Remote magpie 远端规划（c58fbe3）
+
+struct GatewayRemotePlanDTO: Codable, Sendable, Hashable {
+    var group: String?
+    var name: String?
+    var routing: String?
+    var rests: Bool?
+    var members: [GatewayRemotePlanMemberDTO]?
+}
+
+struct GatewayRemotePlanMemberDTO: Codable, Sendable, Identifiable, Hashable {
+    var provider: String?
+    var model: String?
+    var custom: Bool?
+    var ready: Int?
+    var resting: Int?
+    var rest: GatewayRemotePlanRestDTO?
+
+    var id: String { "\(provider ?? "")/\(model ?? "")" }
+}
+
+struct GatewayRemotePlanRestDTO: Codable, Sendable, Hashable {
+    var why: String
+    var status: Int?
+    var by: String?
+    var rate: Bool?
+    var cap: Bool?
+    var until: String?
 }

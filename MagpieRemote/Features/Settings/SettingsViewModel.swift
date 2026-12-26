@@ -108,13 +108,37 @@ final class SettingsViewModel {
 
     /// Codex 提示词建议模型（`POST /api/settings/codex-suggestions`）。
     func setCodexSuggestions(client: MagpieAPIClient, model: String) async {
+        await setCodexSideJob(client: client, path: "/api/settings/codex-suggestions", model: model)
+    }
+
+    /// Codex 会话标题模型（`POST /api/settings/codex-titles`）。
+    func setCodexTitles(client: MagpieAPIClient, model: String) async {
+        await setCodexSideJob(client: client, path: "/api/settings/codex-titles", model: model)
+    }
+
+    /// Codex 会话简介模型（`POST /api/settings/codex-descriptions`）。
+    func setCodexDescriptions(client: MagpieAPIClient, model: String) async {
+        await setCodexSideJob(client: client, path: "/api/settings/codex-descriptions", model: model)
+    }
+
+    /// Codex 输入预测模型（`POST /api/settings/codex-predictions`）。
+    func setCodexPredictions(client: MagpieAPIClient, model: String) async {
+        await setCodexSideJob(client: client, path: "/api/settings/codex-predictions", model: model)
+    }
+
+    /// Codex 自动审查模型（`POST /api/settings/codex-auto-review`）。
+    func setCodexAutoReview(client: MagpieAPIClient, model: String) async {
+        await setCodexSideJob(client: client, path: "/api/settings/codex-auto-review", model: model)
+    }
+
+    private func setCodexSideJob(client: MagpieAPIClient, path: String, model: String) async {
         isSaving = true
         errorMessage = nil
         defer { isSaving = false }
         do {
             struct Body: Encodable { let Model: String }
             let data = try await client.sendData(
-                try Endpoint.post("/api/settings/codex-suggestions", body: Body(Model: model))
+                try Endpoint.post(path, body: Body(Model: model))
             )
             try applySettingsResponse(data)
             MagpieHaptics.success()
@@ -425,6 +449,25 @@ final class SettingsViewModel {
             struct Body: Encodable { let every: Int }
             let data = try await client.sendData(
                 try Endpoint.post("/api/settings/quota-every", body: Body(every: every))
+            )
+            try applySettingsResponse(data)
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
+    /// 设置额度读取时机（`POST /api/settings/quota-reads`；可选单独设置 `claude` 为 `""` 自动 / `"asked"` 仅手动查询）。
+    func setQuotaReads(client: MagpieAPIClient, reads: String? = nil, claude: String? = nil) async -> Bool {
+        isSaving = true
+        errorMessage = nil
+        defer { isSaving = false }
+        do {
+            struct Body: Encodable { let reads: String?; let claude: String? }
+            let data = try await client.sendData(
+                try Endpoint.post("/api/settings/quota-reads", body: Body(reads: reads, claude: claude))
             )
             try applySettingsResponse(data)
             MagpieHaptics.success()

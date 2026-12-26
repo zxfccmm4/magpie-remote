@@ -94,8 +94,11 @@ struct SettingsDTO: Codable, Sendable, Hashable {
     var codexAgentsV1: Bool?
     var trayUsageEvery: Int?
     var quotaReads: String?
+    var claudeReads: String?
     var quotaEvery: Int?
     var cardHide: [String]?
+    var cardColumns: Int?
+    var checkinAlertOff: Bool?
     var noGroupTokens: Bool?
     var noNameLinks: Bool?
     var openInTray: Bool?
@@ -221,6 +224,7 @@ struct SettingsDTO: Codable, Sendable, Hashable {
     var translateMissing: String?
     var groupDraft: String?
     var groupDraftMissing: String?
+    var picksMissing: [String]?
     var groupDraftEffort: String?
     var groupDraftEfforts: [String]?
     var groupDraftEffortNow: String?
@@ -500,8 +504,11 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         self.codexAgentsV1 = try? container.decodeIfPresent(Bool.self, forKey: .codexAgentsV1)
         self.trayUsageEvery = try? container.decodeIfPresent(Int.self, forKey: .trayUsageEvery)
         self.quotaReads = try? container.decodeIfPresent(String.self, forKey: .quotaReads)
+        self.claudeReads = try? container.decodeIfPresent(String.self, forKey: .claudeReads)
         self.quotaEvery = try? container.decodeIfPresent(Int.self, forKey: .quotaEvery)
         self.cardHide = try? container.decodeIfPresent([String].self, forKey: .cardHide)
+        self.cardColumns = try? container.decodeIfPresent(Int.self, forKey: .cardColumns)
+        self.checkinAlertOff = try? container.decodeIfPresent(Bool.self, forKey: .checkinAlertOff)
         self.noGroupTokens = try? container.decodeIfPresent(Bool.self, forKey: .noGroupTokens)
         self.noNameLinks = try? container.decodeIfPresent(Bool.self, forKey: .noNameLinks)
         self.openInTray = try? container.decodeIfPresent(Bool.self, forKey: .openInTray)
@@ -593,6 +600,7 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         self.translateMissing = try? container.decodeIfPresent(String.self, forKey: .translateMissing)
         self.groupDraft = try? container.decodeIfPresent(String.self, forKey: .groupDraft)
         self.groupDraftMissing = try? container.decodeIfPresent(String.self, forKey: .groupDraftMissing)
+        self.picksMissing = try? container.decodeIfPresent([String].self, forKey: .picksMissing)
         self.groupDraftEffort = try? container.decodeIfPresent(String.self, forKey: .groupDraftEffort)
         self.groupDraftEfforts = try? container.decodeIfPresent([String].self, forKey: .groupDraftEfforts)
         self.groupDraftEffortNow = try? container.decodeIfPresent(String.self, forKey: .groupDraftEffortNow)
@@ -731,7 +739,7 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         case barkKeySet, barkServer, barkDaily, telegramChat, telegramSet, telegramAPI, discordSet, pushoverSet
         case awake = "keepAwake"
         case fullContext, defaultWindow, compactAt, agentCompacts, clientLooks
-        case codexAgentsV1, trayUsageEvery, quotaReads, quotaEvery, cardHide, noGroupTokens, noNameLinks, openInTray, fallbackFont, plainNames, gpuRendering, inContainer
+        case codexAgentsV1, trayUsageEvery, quotaReads, claudeReads, quotaEvery, cardHide, cardColumns, checkinAlertOff, noGroupTokens, noNameLinks, openInTray, fallbackFont, plainNames, gpuRendering, inContainer
         case syncProxy, syncProxyCustom, tunnels, localKey, showRequestText, requestTextHidden
         case redactImagesOff, redactImagesStrict, imageReaderSystem, imageReader, privacyGroups, skillCheckOff
         case maskingOff, agentRedact, redactNewGroups, pluginSpendsWallet, codexDaybreak, modelNotes
@@ -747,7 +755,7 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         case videoGen, videoGenAuto, videoGenMissing, videoGenModels
         case speechToText, speechToTextAuto, speechToTextMissing, speechToTextModels
         case textToSpeech, textToSpeechAuto, textToSpeechMissing, textToSpeechModels
-        case titleModels, translate, translateAuto, translateMissing, groupDraft, groupDraftMissing
+        case titleModels, translate, translateAuto, translateMissing, groupDraft, groupDraftMissing, picksMissing
         case groupDraftEffort, groupDraftEfforts, groupDraftEffortNow
         case conciseOutput, noSavings, noSavingsCard, noWhatsNew, updateSkip
         case noAutoUpdate, noAutoDownload, autoRestart, updateMirror, updateHook, updateHookHost, updateHookTokenSet
