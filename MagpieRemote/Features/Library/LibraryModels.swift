@@ -292,14 +292,17 @@ struct LibraryInstructionsDTO: Codable, Sendable, Hashable {
     var shared: String?
     var sets: [LibrarySetDTO]?
     var agents: [LibraryInstructionsAgentDTO]?
+    /// 是否自动将 Agent 对自身指令文件的修改收入共享库（`library.Instructions.TakeEdits`，`v0.1.8224`）。
+    var takeEdits: Bool?
 
-    enum CodingKeys: String, CodingKey { case shared, sets, agents }
+    enum CodingKeys: String, CodingKey { case shared, sets, agents, takeEdits }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.shared = try? c.decodeIfPresent(String.self, forKey: .shared)
         self.sets = try? c.decodeIfPresent([LibrarySetDTO].self, forKey: .sets)
         self.agents = try? c.decodeIfPresent([LibraryInstructionsAgentDTO].self, forKey: .agents)
+        self.takeEdits = try? c.decodeIfPresent(Bool.self, forKey: .takeEdits)
     }
 }
 
@@ -1231,6 +1234,15 @@ final class LibraryViewModel {
             client: client,
             path: "/api/library/instructions/save",
             body: ["Take": agents]
+        )
+    }
+
+    /// 开关「自动将 Agent 的指令改动收入共享库」（`POST /api/library/instructions/save` `takeEdits`，`v0.1.8224`）。
+    func setTakeInstrEdits(client: MagpieAPIClient, on: Bool) async -> Bool {
+        await perform(
+            client: client,
+            path: "/api/library/instructions/save",
+            body: ["takeEdits": on]
         )
     }
 

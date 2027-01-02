@@ -2213,4 +2213,138 @@ final class UpstreamParitySyncTests: XCTestCase {
         XCTAssertEqual(warmStr.codexWarmup, "week")
         XCTAssertEqual(warmStr.claudeWarmup, "all")
     }
+
+    @MainActor
+    func testDecodeUpstreamV018242Additions() throws {
+        // v0.1.8203: StateDTO.callers & MaskingViewModel.resolveAgent fallback order
+        let stateJSON = Data(#"""
+        {
+          "agents": [{ "id": "claude", "name": "Claude Code", "icon": "claudecode-color", "wired": true, "fields": [] }],
+          "clients": [{ "id": "sillytavern", "name": "SillyTavern", "icon": "generic" }],
+          "callers": [
+            { "id": "team-bot", "name": "Team Bot", "icon": "openai" },
+            { "id": "claude", "name": "Should Not Override", "icon": "generic" }
+          ]
+        }
+        """#.utf8)
+        let state = try JSONDecoder().decode(StateDTO.self, from: stateJSON)
+        XCTAssertEqual(state.callers?.count, 2)
+        XCTAssertEqual(state.callers?.first?.name, "Team Bot")
+        let app = AppModel()
+        app.state = state
+        let maskVM = MaskingViewModel()
+        XCTAssertEqual(maskVM.resolveAgent("claude", in: app).name, "Claude Code")
+        XCTAssertEqual(maskVM.resolveAgent("sillytavern", in: app).name, "SillyTavern")
+        XCTAssertEqual(maskVM.resolveAgent("team-bot", in: app).name, "Team Bot")
+        XCTAssertEqual(maskVM.resolveAgent("team-bot", in: app).icon, "openai")
+
+        // v0.1.8193 & v0.1.8229: SettingsDTO.redactModelStrict & unmaskedProjects + invalid-type resilience
+        let settingsJSON = Data(#"""
+        {
+          "redactModelStrict": true,
+          "unmaskedProjects": ["/Users/demo/app", "/srv/work"]
+        }
+        """#.utf8)
+        let settings = try JSONDecoder().decode(SettingsDTO.self, from: settingsJSON)
+        XCTAssertEqual(settings.redactModelStrict, true)
+        XCTAssertEqual(settings.unmaskedProjects, ["/Users/demo/app", "/srv/work"])
+
+        let badSettingsJSON = Data(#"""
+        { "redactModelStrict": "yes", "unmaskedProjects": 42 }
+        """#.utf8)
+        let badSettings = try JSONDecoder().decode(SettingsDTO.self, from: badSettingsJSON)
+        XCTAssertNil(badSettings.redactModelStrict)
+        XCTAssertNil(badSettings.unmaskedProjects)
+
+        // v0.1.8229 & v0.1.8219: GatewayRouteDTO.unmasked & GatewayWeighedDTO.capSome & ProviderDTO.accountCapModels
+        let routeJSON = Data(#"""
+        {
+          "id": 99,
+          "model": "openai/gpt-5.4",
+          "unmasked": "code/app",
+          "order": [
+            { "id": "seat-1", "capSome": true }
+          ]
+        }
+        """#.utf8)
+        let route = try JSONDecoder().decode(GatewayRouteDTO.self, from: routeJSON)
+        XCTAssertEqual(route.unmasked, "code/app")
+        XCTAssertEqual(route.order?.first?.capSome, true)
+
+        let providerJSON = Data(#"""
+        {
+          "id": "codex",
+          "name": "Codex",
+          "accountCapModels": {
+            "alice@example.com": ["gpt-5.4-pro", "gpt-5.4"]
+          }
+        }
+        """#.utf8)
+        let provider = try JSONDecoder().decode(ProviderDTO.self, from: providerJSON)
+        XCTAssertEqual(provider.accountCapModels?["alice@example.com"], ["gpt-5.4-pro", "gpt-5.4"])
+
+        // v0.1.8224: LibraryInstructionsDTO.takeEdits
+        let instrJSON = Data(#"""
+        { "shared": "# Rules", "takeEdits": true }
+        """#.utf8)
+        let instr = try JSONDecoder().decode(LibraryInstructionsDTO.self, from: instrJSON)
+        XCTAssertEqual(instr.takeEdits, true)
+
+        // v0.1.8241: MaskingRecordDTO.kind & callKindName
+        let maskRecJSON = Data(#"""
+        { "key": "rec-1", "model": "gpt-5-mini", "kind": "title", "n": 1 }
+        """#.utf8)
+        let maskRec = try JSONDecoder().decode(MaskingRecordDTO.self, from: maskRecJSON)
+        XCTAssertEqual(maskRec.kind, "title")
+        XCTAssertFalse(MaskingFormat.callKindName("title").isEmpty)
+        XCTAssertEqual(MaskingFormat.callKindName("custom_job"), "custom job")
+
+        // v0.1.8242: SkydiveUsageDTO / SkydiveWindowDTO (including null used, clamping, unknown)
+        let skyJSON = Data(#"""
+        [
+          {
+            "user": "alice@example.com",
+            "readAt": "2027-01-02T01:00:00Z",
+            "windows": [
+              { "name": "5h", "used": 112.5, "resetsAt": "2027-01-02T05:00:00Z" },
+              { "name": "week", "used": null, "trial": true }
+            ]
+          },
+          { "user": "bob@example.com", "windows": [], "unknown": true }
+        ]
+        """#.utf8)
+        let skies = try JSONDecoder().decode([SkydiveUsageDTO].self, from: skyJSON)
+        XCTAssertEqual(skies.count, 2)
+        XCTAssertEqual(skies[0].id, "alice@example.com")
+        XCTAssertEqual(skies[0].windows[0].percentUsed, 100.0)
+        XCTAssertNil(skies[0].windows[1].percentUsed)
+        XCTAssertEqual(skies[0].windows[1].trial, true)
+        XCTAssertEqual(skies[1].unknown, true)
+
+        // v0.1.8210: QuotaWindowDTO.aheadUntil & paceFree
+        let quotaJSON = Data(#"""
+        {
+          "provider": "codex",
+          "name": "Codex",
+          "windows": [
+            { "name": "7d", "used": 40, "aheadUntil": "2027-01-04T00:00:00Z", "paceFree": 28.5 }
+          ]
+        }
+        """#.utf8)
+        let quota = try JSONDecoder().decode(QuotaItemDTO.self, from: quotaJSON)
+        XCTAssertEqual(quota.windows?.first?.aheadUntil, "2027-01-04T00:00:00Z")
+        XCTAssertEqual(quota.windows?.first?.paceFree, 28.5)
+
+        // v0.1.8202: UsageRecapDTO.activityPending & partial
+        let recapJSON = Data(#"""
+        { "year": 2026, "calls": 120, "activityPending": true, "partial": true }
+        """#.utf8)
+        let recap = try JSONDecoder().decode(UsageRecapDTO.self, from: recapJSON)
+        XCTAssertEqual(recap.activityPending, true)
+        XCTAssertEqual(recap.partial, true)
+
+        // v0.1.8191: RoutingFormat.strategyName("dynamic")
+        XCTAssertNotEqual(RoutingFormat.strategyName("dynamic"), "dynamic")
+        XCTAssertNotEqual(RoutingFormat.strategyName("dynamic"), "—")
+    }
 }

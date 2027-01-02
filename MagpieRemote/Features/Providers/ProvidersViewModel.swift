@@ -632,6 +632,30 @@ final class ProvidersViewModel {
         )
     }
 
+    /// 设置账号用量上限仅停用的指定模型列表（空数组表示停用全部模型，`POST /api/provider/accountcap`，`v0.1.8219`）。
+    /// 省略 `cap` 字段以免覆盖既有上限值。
+    func setAccountCapModels(client: MagpieAPIClient, id: String, account: String, models: [String]) async -> Bool {
+        struct Body: Encodable {
+            let id: String
+            let account: String
+            let capModels: [String]
+        }
+        isOperating = true
+        errorMessage = nil
+        defer { isOperating = false }
+        do {
+            _ = try await client.sendData(
+                try Endpoint.post("/api/provider/accountcap", body: Body(id: id, account: account, capModels: models))
+            )
+            await load(client: client)
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
     func setWindowCap(client: MagpieAPIClient, id: String, account: String, window: String, cap: Double) async {
         await simpleAction(
             client: client,

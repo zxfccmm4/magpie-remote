@@ -34,6 +34,15 @@
 - **流畅跟手** — `@Observable` 单向数据流配合分层渲染，120Hz ProMotion 下长列表滚动依然稳定。
 - **安全纯净** — 零第三方依赖；Web Key 与密码保存在系统 Keychain，网络访问仅用原生 `URLSession`。
 
+## v0.7.8 更新速览
+
+同步上游 [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.8186` → `v0.1.8242`**（自 `v0.1.8185`，共 57 个正式 Release / 104 个提交）：
+
+- **ChatGPT Skydive 额度与按模型停用上限**：在启用 Skydive 时于用量卡片与供应商登录行接入独立的 `SkydiveUsageDTO`（`GET /api/usage/skydive`）；新增 `ProviderDTO.accountCapModels` 与 `GatewayWeighedDTO.capSome`，支持在账号设置面板中勾选仅停用指定模型（`POST /api/provider/accountcap`），并兼容多日节奏窗口 `aheadUntil` / `paceFree`。
+- **免脱敏项目白名单与严格本地脱敏**：隐私与安全新增 `unmaskedProjects` 白名单管理（`POST /api/settings/unmasked-projects`）及 `redactModelStrict` 暂扣开关；路由列表与详情同步展示 `GatewayRouteDTO.unmasked` 未脱敏项目标记。
+- **脱敏调用用途与网关密钥调用方外观**：`MaskingRecordDTO` 新增 `kind` 字段并在列表与详情展示调用用途标签；`StateDTO` 新增 `callers`，脱敏视图解析调用方时按 `agents → clients → callers` 匹配名称与图标。
+- **指令自动收入、年度回顾与路由细节**：资料库指令新增高级开关 `takeEdits`（`POST /api/library/instructions/save`）；年度回顾新增 `activityPending` / `partial` 提示横幅；路由页面补齐 `dynamic` 标签与说明，并完善供应商「允许联网搜索」「免脱敏发送」开关双态文案。
+
 ## v0.7.5 更新速览
 
 同步上游 [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.8045` → `v0.1.8185`**（自 `v0.1.8044`，共 141 个正式 Release / 303 个提交）：

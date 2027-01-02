@@ -118,6 +118,8 @@ struct SettingsDTO: Codable, Sendable, Hashable {
     /// 图片脱敏与本地 OCR 阅读器开关。
     var redactImagesOff: Bool?
     var redactImagesStrict: Bool?
+    /// 本地脱敏模型尚未读完全文时暂扣请求（`settings.RedactModelStrict`，`v0.1.8193`）。
+    var redactModelStrict: Bool?
     var imageReaderSystem: Bool?
     var imageReader: String?
     /// 隐私规则插件自定义分组开关（`settingsState.privacyGroups`）。
@@ -342,6 +344,8 @@ struct SettingsDTO: Codable, Sendable, Hashable {
     var redactRules: [RedactRuleDTO]?
     var redactActions: [String: String]?
     var redactAllow: [String]?
+    /// 即使开启脱敏也按原文发送的项目目录列表（`settings.UnmaskedProjects`，`v0.1.8229`）。
+    var unmaskedProjects: [String]?
 
     // MARK: - 每日签到状态与配置
     var workbuddy: Bool?
@@ -539,6 +543,7 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         self.requestTextHidden = try? container.decodeIfPresent(Bool.self, forKey: .requestTextHidden)
         self.redactImagesOff = try? container.decodeIfPresent(Bool.self, forKey: .redactImagesOff)
         self.redactImagesStrict = try? container.decodeIfPresent(Bool.self, forKey: .redactImagesStrict)
+        self.redactModelStrict = try? container.decodeIfPresent(Bool.self, forKey: .redactModelStrict)
         self.imageReaderSystem = try? container.decodeIfPresent(Bool.self, forKey: .imageReaderSystem)
         self.imageReader = try? container.decodeIfPresent(String.self, forKey: .imageReader)
         self.privacyGroups = try? container.decodeIfPresent([PrivacyRuleGroupDTO].self, forKey: .privacyGroups)
@@ -726,6 +731,7 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         self.redactRules = try? container.decodeIfPresent([RedactRuleDTO].self, forKey: .redactRules)
         self.redactActions = try? container.decodeIfPresent([String: String].self, forKey: .redactActions)
         self.redactAllow = try? container.decodeIfPresent([String].self, forKey: .redactAllow)
+        self.unmaskedProjects = try? container.decodeIfPresent([String].self, forKey: .unmaskedProjects)
         self.workbuddy = try? container.decodeIfPresent(Bool.self, forKey: .workbuddy)
         self.workbuddyCheckin = try? container.decodeIfPresent(Bool.self, forKey: .workbuddyCheckin)
         self.workbuddyCheckins = try? container.decodeIfPresent([CheckinResultItemDTO].self, forKey: .workbuddyCheckins)
@@ -768,7 +774,7 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         case fullContext, defaultWindow, compactAt, agentCompacts, clientLooks
         case codexAgentsV1, trayUsageEvery, quotaReads, claudeReads, quotaEvery, cardHide, cardColumns, checkinAlertOff, noGroupTokens, noNameLinks, openInTray, fallbackFont, plainNames, gpuRendering, inContainer
         case syncProxy, syncProxyCustom, tunnels, localKey, showRequestText, requestTextHidden
-        case redactImagesOff, redactImagesStrict, imageReaderSystem, imageReader, privacyGroups, skillCheckOff
+        case redactImagesOff, redactImagesStrict, redactModelStrict, imageReaderSystem, imageReader, privacyGroups, skillCheckOff
         case maskingOff, agentRedact, redactNewGroups, pluginSpendsWallet, codexDaybreak, modelNotes
         case wallpaperDir, wallpaperFile, wallpaperOff, trayNoActivity, skydive, skydivePrefs
         case keepHeldAfter, retryCount, retryCodes, passCodes, whatsNew, translateOK, gatewayKeysUsageHidden
@@ -798,7 +804,7 @@ struct SettingsDTO: Codable, Sendable, Hashable {
         case allowIPs, corsOrigins, githubTokenMask, githubTokenFrom
         case searchAPIs, searchVendors, searchProvider, searchChoices, searchAuto, searchUnused, searchEfforts, searchEffortNow
         case searcher, searcherEffort, searchFirst, searchAll, searchCount, pageReader
-        case redactModelDevice, redactRouteTo, maskRouteModels, redactRules, redactActions, redactAllow
+        case redactModelDevice, redactRouteTo, maskRouteModels, redactRules, redactActions, redactAllow, unmaskedProjects
         case workbuddy, workbuddyCheckin, workbuddyCheckins, traeCheckin, traeCheckins
         case minimaxCheckin, minimaxCheckins, qoder, qoderCheckin, qoderCheckins
         case checkinAt, checkinAtOf, checkinOff, checkinAllOff, checkinAllOffBy, checkinAccounts, checkinPlugins, checkinRelays, pluginCheckins, relayCheckins

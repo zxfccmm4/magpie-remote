@@ -634,8 +634,12 @@ struct MaskingListSection: View {
 
                 Spacer(minLength: 4)
 
-                if let model = record.model, !model.isEmpty {
-                    Text(model)
+                let metaParts: [String] = [
+                    record.model.flatMap { $0.isEmpty ? nil : $0 },
+                    record.kind.flatMap { $0.isEmpty ? nil : MaskingFormat.callKindName($0) }
+                ].compactMap { $0 }
+                if !metaParts.isEmpty {
+                    Text(metaParts.joined(separator: " · "))
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundStyle(MagpieTheme.textMuted)
                         .lineLimit(1)

@@ -44,6 +44,7 @@ struct ProviderDetailView: View {
     @State private var isCheckingEgress = false
     @State private var topUpRateDraft = 0.0
     @State private var connectAgentsDraft = false
+    @State private var skydiveUsages: [String: SkydiveUsageDTO] = [:]
 
     // 编辑草稿
     @State private var nameDraft = ""
@@ -319,6 +320,7 @@ struct ProviderDetailView: View {
                 await activeVM.load(client: client)
             }
             primeIfNeeded()
+            await loadSkydiveIfNeeded()
         }
         .onAppear { primeIfNeeded() }
         .alert(String(localized: "重命名 Provider ID"), isPresented: $showingRename) {
@@ -473,16 +475,25 @@ struct ProviderDetailView: View {
                     (provider.accountWindowCaps?[lower].map { Array($0.keys) } ?? []) +
                     (provider.accountWindowPaces?[lower].map { Array($0.keys) } ?? [])
                 )).sorted()
+                let availableModels = (provider.models ?? [])
+                    .filter { $0.on != false }
+                    .map(\.id)
+                let oldCapModels = provider.accountCapModels?[lower] ?? []
                 ProviderAccountSettingsSheet(
                     account: user,
                     cap: provider.accountCaps?[lower] ?? 0,
                     weight: provider.accountWeights?[lower] ?? 0,
                     concurrency: provider.accountConcurrency?[lower] ?? 0,
                     knownWindows: knownWindows,
-                    windowPaces: provider.accountWindowPaces?[lower] ?? [:]
-                ) { cap, weight, concurrency, paces in
+                    windowPaces: provider.accountWindowPaces?[lower] ?? [:],
+                    availableModels: Array(Set(availableModels + oldCapModels)).sorted(),
+                    capModels: oldCapModels
+                ) { cap, weight, concurrency, paces, capModels in
                     guard let client = app.client else { return false }
                     await activeVM.setAccountCap(client: client, id: provider.id, account: user, cap: cap)
+                    if Set(capModels) != Set(oldCapModels) {
+                        _ = await activeVM.setAccountCapModels(client: client, id: provider.id, account: user, models: capModels)
+                    }
                     await activeVM.setAccountWeight(client: client, id: provider.id, account: user, weight: weight)
                     await activeVM.setAccountConcurrency(client: client, id: provider.id, account: user, limit: concurrency)
                     let oldPaces = provider.accountWindowPaces?[lower] ?? [:]
@@ -820,7 +831,7 @@ struct ProviderDetailView: View {
 
                 toggleRow(
                     String(localized: "允许联网搜索"),
-                    subtitle: String(localized: "该厂商自身提供 Web Search"),
+                    subtitle: String(localized: "开启时原样透传原生 WebSearch/web_search；关闭时改由 magpie 搜索（内置支持厂商除外）"),
                     icon: "globe",
                     tint: MagpieTheme.cyan,
                     isOn: $searchesDraft
@@ -828,7 +839,7 @@ struct ProviderDetailView: View {
 
                 toggleRow(
                     String(localized: "免脱敏发送"),
-                    subtitle: String(localized: "发往该 Provider 的请求跳过脱敏"),
+                    subtitle: String(localized: "开启时请求按原文发送给该厂商；关闭时遵循「隐私与安全」脱敏策略"),
                     icon: "shield.slash",
                     tint: MagpieTheme.amber,
                     isOn: $unredactedDraft
@@ -1630,6 +1641,42 @@ struct ProviderDetailView: View {
         return renamed && effortsSaved && imagesSaved
     }
 
+    private func loadSkydiveIfNeeded() async {
+        guard let client = app.client,
+              app.state?.settings?.skydive == true,
+              let provider,
+              provider.id == "codex" || provider.accountAgent == "codex" else {
+            return
+        }
+        let logins = uniqueLogins(provider.accountLogins)
+        let users = logins.isEmpty ? (provider.accountUser.map { [$0] } ?? []) : logins
+        guard !users.isEmpty else { return }
+        var query = users.map { URLQueryItem(name: "user", value: $0) }
+        query.append(URLQueryItem(name: "kept", value: "1"))
+        if let list = try? await client.send(.get("/api/usage/skydive", query: query), as: [SkydiveUsageDTO].self, timeout: 15) {
+            var map: [String: SkydiveUsageDTO] = [:]
+            for item in list where !item.user.isEmpty {
+                map[item.user.lowercased()] = item
+            }
+            skydiveUsages = map
+        }
+    }
+
+    private func skydiveSummary(for user: String) -> String? {
+        guard app.state?.settings?.skydive == true,
+              let sky = skydiveUsages[user.lowercased()],
+              !sky.windows.isEmpty else {
+            return nil
+        }
+        let showLeft = app.state?.settings?.quotaLeft == true
+        let parts = sky.windows.map { win -> String in
+            guard let used = win.percentUsed else { return "\(win.name) —" }
+            let val = showLeft ? (100 - used) : used
+            return String(format: "%@ %.0f%%", win.name, val)
+        }
+        return "Skydive · " + parts.joined(separator: " · ")
+    }
+
     // MARK: - 订阅账号
     private func subscriptionSection(_ provider: ProviderDTO) -> some View {
         editorSection(String(localized: "订阅账号"), icon: "person.badge.key.fill", tint: MagpieTheme.green) {
@@ -1698,9 +1745,20 @@ struct ProviderDetailView: View {
                                     .foregroundStyle(MagpieTheme.textPrimary)
                                     .lineLimit(1)
                                 if let userCap, userCap > 0 {
-                                    Text(String(localized: "上限 \(ProviderCapFormat.formatPercent(userCap))"))
-                                        .font(.caption2)
-                                        .foregroundStyle(MagpieTheme.amber)
+                                    let scoped = provider.accountCapModels?[user.lowercased()] ?? []
+                                    Text(
+                                        scoped.isEmpty
+                                            ? String(localized: "上限 \(ProviderCapFormat.formatPercent(userCap))")
+                                            : String(localized: "上限 \(ProviderCapFormat.formatPercent(userCap)) · 仅停用 \(scoped.count) 个模型")
+                                    )
+                                    .font(.caption2)
+                                    .foregroundStyle(MagpieTheme.amber)
+                                }
+                                if let skyLine = skydiveSummary(for: user) {
+                                    Text(skyLine)
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundStyle(MagpieTheme.cyan)
+                                        .lineLimit(1)
                                 }
                             }
                             Spacer()
@@ -1750,11 +1808,24 @@ struct ProviderDetailView: View {
                                     .font(.subheadline.weight(.medium))
                                     .foregroundStyle(MagpieTheme.textPrimary)
                                 Text(
-                                    userCap.map { $0 > 0 ? String(localized: "当前上限 \(ProviderCapFormat.formatPercent($0))") : String(localized: "未设用量上限") }
-                                        ?? String(localized: "未设用量上限")
+                                    userCap.map { cap in
+                                        if cap > 0 {
+                                            let scoped = provider.accountCapModels?[soleUser.lowercased()] ?? []
+                                            return scoped.isEmpty
+                                                ? String(localized: "当前上限 \(ProviderCapFormat.formatPercent(cap))")
+                                                : String(localized: "当前上限 \(ProviderCapFormat.formatPercent(cap)) · 仅停用 \(scoped.count) 个模型")
+                                        }
+                                        return String(localized: "未设用量上限")
+                                    } ?? String(localized: "未设用量上限")
                                 )
                                 .font(.caption2)
                                 .foregroundStyle(MagpieTheme.textMuted)
+                                if let skyLine = skydiveSummary(for: soleUser) {
+                                    Text(skyLine)
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundStyle(MagpieTheme.cyan)
+                                        .lineLimit(1)
+                                }
                             }
                             Spacer()
                             Image(systemName: "chevron.right")
@@ -4104,13 +4175,16 @@ private struct ProviderAccountSettingsSheet: View {
     let concurrency: Int
     var knownWindows: [String] = []
     var windowPaces: [String: Bool] = [:]
-    let onSave: (Double, Double, Int, [String: Bool]) async -> Bool
+    var availableModels: [String] = []
+    var capModels: [String] = []
+    let onSave: (Double, Double, Int, [String: Bool], [String]) async -> Bool
 
     @Environment(\.dismiss) private var dismiss
     @State private var capText = ""
     @State private var weightText = ""
     @State private var concurrencyDraft = 0
     @State private var pacesDraft: [String: Bool] = [:]
+    @State private var capModelsDraft: Set<String> = []
     @State private var newPaceWindow = ""
     @State private var working = false
     @State private var errorMessage: String?
@@ -4200,7 +4274,50 @@ private struct ProviderAccountSettingsSheet: View {
                 } header: {
                     Text(String(localized: "跟随时间节奏（Keep pace）"))
                 } footer: {
-                    Text(String(localized: "开启后，当该窗口的用量比例超前于已过去的时间比例时，暂时跳过此账号，待进度追上后自动恢复。"))
+                    Text(String(localized: "开启后，当该窗口的用量超过当前已释放比例时暂时跳过此账号；超过 1 天的长周期窗口按天释放额度。"))
+                }
+
+                if !availableModels.isEmpty {
+                    Section {
+                        Button {
+                            capModelsDraft.removeAll()
+                        } label: {
+                            HStack {
+                                Text(String(localized: "停用全部模型（默认）"))
+                                    .foregroundStyle(MagpieTheme.textPrimary)
+                                Spacer()
+                                if capModelsDraft.isEmpty {
+                                    Image(systemName: "checkmark")
+                                        .foregroundStyle(MagpieTheme.accent)
+                                }
+                            }
+                        }
+                        ForEach(availableModels, id: \.self) { modelID in
+                            Button {
+                                if capModelsDraft.contains(modelID) {
+                                    capModelsDraft.remove(modelID)
+                                } else {
+                                    capModelsDraft.insert(modelID)
+                                }
+                            } label: {
+                                HStack {
+                                    Text(modelID)
+                                        .font(.system(size: 12.5, design: .monospaced))
+                                        .foregroundStyle(MagpieTheme.textPrimary)
+                                        .lineLimit(1)
+                                    Spacer()
+                                    if capModelsDraft.contains(modelID) {
+                                        Image(systemName: "checkmark")
+                                            .foregroundStyle(MagpieTheme.accent)
+                                    }
+                                }
+                            }
+                        }
+                    } header: {
+                        Text(String(localized: "上限停用范围"))
+                    } footer: {
+                        Text(String(localized: "未勾选时用量上限或节奏限制会停用全部模型；勾选后仅停用所选模型，其他模型继续使用此账号。"))
+                    }
                 }
 
                 if let errorMessage {
@@ -4239,6 +4356,7 @@ private struct ProviderAccountSettingsSheet: View {
                 weightText = weight > 0 ? ProviderCapFormat.formatNumber(weight) : ""
                 concurrencyDraft = concurrency
                 pacesDraft = windowPaces
+                capModelsDraft = Set(capModels)
             }
         }
     }
@@ -4269,7 +4387,7 @@ private struct ProviderAccountSettingsSheet: View {
         working = true
         errorMessage = nil
         Task {
-            let ok = await onSave(parsedCap, parsedWeight, concurrencyDraft, pacesDraft)
+            let ok = await onSave(parsedCap, parsedWeight, concurrencyDraft, pacesDraft, Array(capModelsDraft).sorted())
             working = false
             if ok { dismiss() } else { errorMessage = String(localized: "保存失败，请稍后重试。") }
         }

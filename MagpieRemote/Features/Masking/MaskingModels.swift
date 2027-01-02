@@ -201,6 +201,8 @@ struct MaskingRecordDTO: Codable, Sendable, Identifiable, Hashable {
     var session: String?
     var provider: String?
     var model: String?
+    /// 调用用途（非普通对话轮次，如 `title`、`compact`、`agent_summary` 等，`maskrec.Record.Kind`，`v0.1.8241`）。
+    var kind: String?
     var n: Int
     var values: [MaskingValueDTO]?
     var hits: [String]?
@@ -425,6 +427,23 @@ enum MaskingFormat {
         }
     }
 
+    /// 调用用途本地化展示名（对应上游 `maskrec.Record.Kind` / `kindName`）。
+    static func callKindName(_ kind: String) -> String {
+        switch kind.lowercased() {
+        case "title", "desktop-title": return String(localized: "标题")
+        case "compact": return String(localized: "上下文压缩")
+        case "routing": return String(localized: "路由分类")
+        case "web_search", "search": return String(localized: "联网搜索")
+        case "vision": return String(localized: "图像描述")
+        case "agent_summary", "summary": return String(localized: "进度摘要")
+        case "auto_mode_check": return String(localized: "自动模式检查")
+        case "mcp": return String(localized: "MCP 工具")
+        case "collab_spawn", "subagent": return String(localized: "子代理")
+        default:
+            return kind.replacingOccurrences(of: "_", with: " ")
+        }
+    }
+
     /// 紧凑数值格式（与官方 `fmtN` 一致：`< 1000` 显示原数，`>= 1000` 显示 `1.9K` / `42.1K`）。
     static func compact(_ n: Int) -> String {
         let absN = abs(n)
@@ -555,6 +574,13 @@ final class MaskingViewModel {
         if id == "other" { return (String(localized: "其他"), nil) }
         if let found = app.state?.agents.first(where: { $0.id == id }) {
             return (found.name, found.icon)
+        }
+        // 兼容客户端列表与网关密钥自定义外观（upstream state.clients / state.callers，v0.1.8203）
+        if let found = app.state?.clients?.first(where: { $0.id == id }) {
+            return (found.name.isEmpty ? found.id : found.name, found.icon)
+        }
+        if let found = app.state?.callers?.first(where: { $0.id == id }) {
+            return (found.name.isEmpty ? found.id : found.name, found.icon)
         }
         switch id.lowercased() {
         case "claude", "claudecode", "claude-code":

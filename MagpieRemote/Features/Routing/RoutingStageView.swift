@@ -385,6 +385,7 @@ enum RoutingStagePalette {
         case "expiring": return String(localized: "先到期")
         case "fit": return String(localized: "小窗")
         case "manual": return String(localized: "手动")
+        case "dynamic": return String(localized: "动态")
         default: return raw?.isEmpty == false ? raw : nil
         }
     }
@@ -417,6 +418,8 @@ enum RoutingStagePalette {
             return String(localized: "小上下文优先：选择能装下本次请求的最小上下文窗口模型，把大窗口留给长对话。")
         case "manual":
             return String(localized: "手动指定：所有请求固定发往选定成员。")
+        case "dynamic":
+            return String(localized: "动态路由：按任务难度、实时速度、健康度、额度节奏与缓存自动挑选最佳档位和模型。")
         default:
             return String(localized: "网关正在实时权衡账号，选择这次请求的去向。")
         }

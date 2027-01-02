@@ -244,6 +244,8 @@ struct GatewayRouteDTO: Decodable, Sendable, Identifiable, Hashable {
     var persistent: Bool?
     /// 动态路由本次请求的完整决策信息（`gateway.DynamicDecision`，`v0.1.8066`）。
     var dynamic: GatewayDynamicDecisionDTO?
+    /// 因命中免脱敏项目而未脱敏发送的目录末两级名称（`gateway.Route.Unmasked`，`v0.1.8229`）。
+    var unmasked: String?
 
     /// 解码时解析一次的时间，供排序、分组与渲染复用，避免反复创建 ISO8601 formatter。
     private(set) var parsedDate: Date?
@@ -255,7 +257,7 @@ struct GatewayRouteDTO: Decodable, Sendable, Identifiable, Hashable {
         case session
         case sessionTitle
         case parentSession = "parent_session"
-        case moved, served, firstReasoning, reasoningHidden, archive, tries, usage, prompt, persistent, dynamic
+        case moved, served, firstReasoning, reasoningHidden, archive, tries, usage, prompt, persistent, dynamic, unmasked
     }
 
     init(from decoder: Decoder) throws {
@@ -294,6 +296,7 @@ struct GatewayRouteDTO: Decodable, Sendable, Identifiable, Hashable {
         self.prompt = try? c.decodeIfPresent(GatewayPromptDTO.self, forKey: .prompt)
         self.persistent = try? c.decodeIfPresent(Bool.self, forKey: .persistent)
         self.dynamic = try? c.decodeIfPresent(GatewayDynamicDecisionDTO.self, forKey: .dynamic)
+        self.unmasked = try? c.decodeIfPresent(String.self, forKey: .unmasked)
     }
 
     /// 实际发往上游厂商的模型 ID（当与 `model` 不同时展示，upstream `Try.Wire`）。
@@ -438,13 +441,15 @@ struct GatewayWeighedDTO: Codable, Sendable, Identifiable, Hashable {
     var windowFull: Int?
     var windowMinutes: Int?
     var windowFree: String?
+    /// 用量上限仅停用勾选模型且当前请求命中其中之一（`gateway.Weighed.CapSome`，`v0.1.8219`）。
+    var capSome: Bool?
 
     enum CodingKeys: String, CodingKey {
         case id, provider, name, icon, who, kind, model, fixed, fast, ultra, fallback
         case rest, balance, routing, why, used, known, reserve, aside, agent
         case plan, amount, limit, unit, due, renews, soon, lapse, rank, shared
         case context, lateTtft, lateTps, credits, creditsLast, price
-        case sessionsFull, sessionsFree, windowFull, windowMinutes, windowFree
+        case sessionsFull, sessionsFree, windowFull, windowMinutes, windowFree, capSome
     }
 
     init(from decoder: Decoder) throws {
@@ -490,6 +495,7 @@ struct GatewayWeighedDTO: Codable, Sendable, Identifiable, Hashable {
         self.windowFull = try? c.decodeIfPresent(Int.self, forKey: .windowFull)
         self.windowMinutes = try? c.decodeIfPresent(Int.self, forKey: .windowMinutes)
         self.windowFree = try? c.decodeIfPresent(String.self, forKey: .windowFree)
+        self.capSome = try? c.decodeIfPresent(Bool.self, forKey: .capSome)
     }
 
     var usedPercent: Int? {
@@ -1196,6 +1202,7 @@ enum RoutingFormat {
         case "pace": return String(localized: "到期前用完")
         case "weight": return String(localized: "按权重")
         case "fast", "fastest", "speed": return String(localized: "速度优先")
+        case "dynamic": return String(localized: "动态路由")
         default: return value ?? "—"
         }
     }

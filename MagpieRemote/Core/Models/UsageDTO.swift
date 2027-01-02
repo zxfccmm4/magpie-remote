@@ -113,6 +113,9 @@ struct QuotaItemDTO: Codable, Sendable, Identifiable, Hashable {
         var marker: Double?
         var aside: Bool?
         var credits: Bool?
+        /// 超过匀速节奏后的预计恢复时间与当前已释放可用比例（`provider.QuotaWindow.AheadUntil` / `PaceFree`，`v0.1.8210`）。
+        var aheadUntil: String?
+        var paceFree: Double?
 
         var id: String { name }
 
@@ -517,6 +520,10 @@ struct UsageRecapDTO: Codable, Sendable, Hashable {
     var models: [UsageRecapShareDTO]?
     var agents: [UsageRecapShareDTO]?
     var providers: [UsageRecapShareDTO]?
+    /// 会话仍在后台读取中（先返回账本统计，`v0.1.8202`）。
+    var activityPending: Bool?
+    /// 部分记录未能读取。
+    var partial: Bool?
 
     var totalTokens: Int {
         (input ?? 0) + (output ?? 0) + (cacheRead ?? 0) + (cacheWrite ?? 0)
@@ -527,6 +534,7 @@ struct UsageRecapDTO: Codable, Sendable, Hashable {
         case cacheRead = "cache_read"
         case cacheWrite = "cache_write"
         case reasoning, cost, days, busiest, models, agents, providers
+        case activityPending, partial
     }
 }
 
@@ -572,6 +580,71 @@ struct SpendCapCardDTO: Codable, Sendable, Identifiable, Hashable {
     var ratio: Double {
         guard let amount, amount > 0, let spent else { return 0 }
         return min(max(spent / amount, 0), 1.5)
+    }
+}
+
+// MARK: - ChatGPT Skydive 额度（GET /api/usage/skydive，v0.1.8242）
+
+/// 单个 ChatGPT 账号的 Skydive 桌面会话独立额度（`provider.SkydiveUsage`）。
+struct SkydiveUsageDTO: Codable, Sendable, Identifiable, Hashable {
+    var user: String
+    var windows: [SkydiveWindowDTO]
+    var readAt: String?
+    var unknown: Bool?
+
+    var id: String { user.lowercased() }
+
+    enum CodingKeys: String, CodingKey {
+        case user, windows, readAt, unknown
+    }
+
+    init(user: String, windows: [SkydiveWindowDTO] = [], readAt: String? = nil, unknown: Bool? = nil) {
+        self.user = user
+        self.windows = windows
+        self.readAt = readAt
+        self.unknown = unknown
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.user = (try? c.decode(String.self, forKey: .user)) ?? ""
+        self.windows = (try? c.decode([SkydiveWindowDTO].self, forKey: .windows)) ?? []
+        self.readAt = try? c.decodeIfPresent(String.self, forKey: .readAt)
+        self.unknown = try? c.decodeIfPresent(Bool.self, forKey: .unknown)
+    }
+}
+
+/// Skydive 单个额度窗口（`provider.SkydiveWindow`）。
+struct SkydiveWindowDTO: Codable, Sendable, Identifiable, Hashable {
+    var name: String
+    var used: Double?
+    var resetsAt: String?
+    var trial: Bool?
+
+    var id: String { name }
+
+    var percentUsed: Double? {
+        guard let used, used.isFinite else { return nil }
+        return min(max(used, 0), 100)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case name, used, resetsAt, trial
+    }
+
+    init(name: String, used: Double? = nil, resetsAt: String? = nil, trial: Bool? = nil) {
+        self.name = name
+        self.used = used
+        self.resetsAt = resetsAt
+        self.trial = trial
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.name = (try? c.decode(String.self, forKey: .name)) ?? ""
+        self.used = try? c.decodeIfPresent(Double.self, forKey: .used)
+        self.resetsAt = try? c.decodeIfPresent(String.self, forKey: .resetsAt)
+        self.trial = try? c.decodeIfPresent(Bool.self, forKey: .trial)
     }
 }
 

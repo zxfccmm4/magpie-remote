@@ -1336,6 +1336,44 @@ struct LibraryInstructionsSection: View {
                 }
                 .magpieCard(padding: 0)
             }
+
+            VStack(alignment: .leading, spacing: 8) {
+                MagpieSectionLabel(title: String(localized: "高级"))
+                VStack(spacing: 0) {
+                    HStack(spacing: 11) {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(MagpieTheme.purple)
+                            .frame(width: 28, height: 28)
+                            .background(MagpieTheme.purple.opacity(0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(String(localized: "自动收入 Agent 指令改动"))
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(MagpieTheme.textPrimary)
+                            Text(String(localized: "Agent 修改自身指令文件时，自动同步回共享指令库"))
+                                .font(.caption2)
+                                .foregroundStyle(MagpieTheme.textMuted)
+                        }
+
+                        Spacer()
+
+                        Toggle("", isOn: Binding(
+                            get: { instructions?.takeEdits ?? false },
+                            set: { on in
+                                guard let client = app.client else { return }
+                                Task { _ = await viewModel.setTakeInstrEdits(client: client, on: on) }
+                            }
+                        ))
+                        .labelsHidden()
+                        .tint(MagpieTheme.green)
+                        .disabled(viewModel.isWorking)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                }
+                .magpieCard(padding: 0)
+            }
         }
         .onAppear { viewModel.primeInstructionsIfNeeded() }
         .onChange(of: viewModel.revision) { _, _ in viewModel.primeInstructionsIfNeeded() }

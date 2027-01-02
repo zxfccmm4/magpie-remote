@@ -168,6 +168,9 @@ struct MaskingRecordDetailSheet: View {
                         .foregroundStyle(MagpieTheme.textSecondary)
                         .lineLimit(1)
                 }
+                if let kind = record.kind, !kind.isEmpty {
+                    MagpieStatusChip(text: MaskingFormat.callKindName(kind), color: MagpieTheme.purple)
+                }
                 if let what = record.what, !what.isEmpty, what != "chat" {
                     MagpieStatusChip(text: MaskingFormat.whatName(what), color: MagpieTheme.cyan)
                 }

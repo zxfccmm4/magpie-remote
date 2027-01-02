@@ -413,6 +413,17 @@ struct RoutingView: View {
                             .clipShape(Capsule())
                     }
 
+                    if let unmasked = route.unmasked, !unmasked.isEmpty {
+                        Text(String(localized: "未脱敏 · \(unmasked)"))
+                            .font(.system(size: 9.5, weight: .medium))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(MagpieTheme.amberSoft)
+                            .foregroundStyle(MagpieTheme.amber)
+                            .clipShape(Capsule())
+                            .lineLimit(1)
+                    }
+
                     Spacer()
 
                     if let d = route.date {
@@ -1278,6 +1289,9 @@ struct RoutingRouteDetailSheet: View {
                 }
                 if let wire = route.effectiveWireModel {
                     detailRow(label: String(localized: "上游实际模型"), value: wire)
+                }
+                if let unmasked = route.unmasked, !unmasked.isEmpty {
+                    detailRow(label: String(localized: "免脱敏项目"), value: unmasked)
                 }
             }
         }

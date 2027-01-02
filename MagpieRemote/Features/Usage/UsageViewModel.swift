@@ -33,6 +33,8 @@ final class UsageViewModel {
 
     var usage: UsageDTO?
     var quotas: [QuotaItemDTO] = []
+    /// ChatGPT 账号独立的 Skydive 桌面会话额度（按 lowercase user 索引，`GET /api/usage/skydive`，`v0.1.8242`）。
+    var skydiveUsages: [String: SkydiveUsageDTO] = [:]
     var spendCaps: [SpendCapCardDTO] = []
     var heatmap: UsageHeatmapDTO?
     var ledger: UsageLedgerDTO?
@@ -106,6 +108,27 @@ final class UsageViewModel {
     func loadSpendCaps(client: MagpieAPIClient) async {
         if let cards = try? await client.send(.get("/api/usage/spendcaps"), as: [SpendCapCardDTO].self, timeout: 30) {
             spendCaps = cards
+        }
+    }
+
+    /// 拉取指定 ChatGPT 账号的 Skydive 桌面会话独立额度（`GET /api/usage/skydive`，`v0.1.8242`）。
+    /// 当服务端关闭 Skydive 或为远端只读访问时接口返回空数组，调用方仅在启用 Skydive 时触发。
+    func loadSkydiveUsages(client: MagpieAPIClient, users: [String], kept: Bool = false) async {
+        let uniqueUsers = Array(Set(users.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })).sorted()
+        guard !uniqueUsers.isEmpty else {
+            skydiveUsages = [:]
+            return
+        }
+        var query = uniqueUsers.map { URLQueryItem(name: "user", value: $0) }
+        if kept {
+            query.append(URLQueryItem(name: "kept", value: "1"))
+        }
+        if let list = try? await client.send(.get("/api/usage/skydive", query: query), as: [SkydiveUsageDTO].self, timeout: 15) {
+            var map: [String: SkydiveUsageDTO] = [:]
+            for item in list where !item.user.isEmpty {
+                map[item.user.lowercased()] = item
+            }
+            skydiveUsages = map
         }
     }
 

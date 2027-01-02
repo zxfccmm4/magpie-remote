@@ -41,6 +41,20 @@ struct UsageRecapSheet: View {
                         ProgressView()
                             .padding(.top, 40)
                     } else if let recap, (recap.calls ?? 0) > 0 {
+                        if recap.activityPending == true {
+                            noticeBanner(
+                                String(localized: "会话仍在后台读取中，稍后重新打开可查看完整会话统计。"),
+                                icon: "clock.arrow.circlepath",
+                                tint: MagpieTheme.amber
+                            )
+                        }
+                        if recap.partial == true {
+                            noticeBanner(
+                                String(localized: "部分记录未能读取，统计结果可能不完整。"),
+                                icon: "exclamationmark.circle.fill",
+                                tint: MagpieTheme.amber
+                            )
+                        }
                         heroCard(recap)
                         if let models = recap.models, !models.isEmpty {
                             rankingCard(title: String(localized: "高频模型"), icon: "cpu.fill", tint: MagpieTheme.purple, items: models)
@@ -150,6 +164,20 @@ struct UsageRecapSheet: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .magpieCard()
+    }
+
+    private func noticeBanner(_ text: String, icon: String, tint: Color) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon)
+                .font(.caption)
+                .foregroundStyle(tint)
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(MagpieTheme.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(12)
+        .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private func load(year: Int) async {

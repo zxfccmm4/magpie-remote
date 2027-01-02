@@ -122,6 +122,44 @@ enum WhatsNewCatalog {
     static func allReleases() -> [WhatsNewRelease] {
         [
             WhatsNewRelease(
+                version: "0.7.8",
+                releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.7.8")!,
+                features: [
+                    WhatsNewFeature(
+                        id: "0.7.8-skydive-and-pace",
+                        symbolName: "gauge.with.dots.needle.67percent",
+                        accentColor: .teal,
+                        title: String(localized: "ChatGPT Skydive 额度与按模型停用上限"),
+                        summary: String(localized: "同步上游 yetone/magpie v0.1.8186–v0.1.8242（57 个正式 Release，104 个提交）：用量与供应商账号页接入 ChatGPT 独立的 Skydive 额度（GET /api/usage/skydive）；账号用量上限与 Keep pace 支持仅停用勾选模型（accountCapModels / capSome），并兼容多日窗口 paceFree。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.8-privacy-unmasked-strict",
+                        symbolName: "folder.badge.minus",
+                        accentColor: .orange,
+                        title: String(localized: "免脱敏项目白名单与严格本地脱敏"),
+                        summary: String(localized: "隐私与安全新增免脱敏项目目录管理（unmaskedProjects / POST /api/settings/unmasked-projects）与本地模型未读完时暂扣请求开关（redactModelStrict），路由记录同步标记未脱敏项目（unmasked）。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.8-masking-kind-callers",
+                        symbolName: "shield.lefthalf.filled",
+                        accentColor: .purple,
+                        title: String(localized: "脱敏调用用途与网关密钥调用方外观"),
+                        summary: String(localized: "脱敏记录与详情页新增非对话调用用途标识（kind），并支持从 state.clients / state.callers 解析网关密钥对应的调用方名称与图标。"),
+                        platform: .all
+                    ),
+                    WhatsNewFeature(
+                        id: "0.7.8-library-recap-routing",
+                        symbolName: "sparkles",
+                        accentColor: .indigo,
+                        title: String(localized: "自动收入指令改动、年度回顾与动态路由标签"),
+                        summary: String(localized: "资料库指令高级选项新增自动收入 Agent 改动开关（takeEdits）；年度回顾支持后台读取会话时先行展示并提示（activityPending / partial）；路由视图补齐 dynamic 策略标签与供应商开关双态说明。"),
+                        platform: .all
+                    ),
+                ]
+            ),
+            WhatsNewRelease(
                 version: "0.7.5",
                 releaseNotesURL: URL(string: "https://github.com/zxfccmm4/magpie-remote/releases/tag/v0.7.5")!,
                 features: [

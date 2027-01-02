@@ -151677,6 +151677,1406 @@
           }
         }
       }
+    },
+    "Agent 修改自身指令文件时，自动同步回共享指令库": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent 修改自身指令文件时，自动同步回共享指令库"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent 修改自身指令檔案時，自動同步回共享指令庫"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically take edits an agent writes into its own instructions back into the shared library"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが自身の指示ファイルを編集したとき、自動で共有ライブラリに取り込む"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트가 자신의 지침 파일을 수정하면 공유 라이브러리에 자동으로 반영합니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Änderungen, die ein Agent in seinen eigenen Anweisungen vornimmt, automatisch in die gemeinsame Bibliothek übernehmen"
+          }
+        }
+      }
+    },
+    "%lld 个目录": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个目录"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 個目錄"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld folders"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 件のフォルダ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld개 폴더"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Ordner"
+          }
+        }
+      }
+    },
+    "上限 %@ · 仅停用 %lld 个模型": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上限 %@ · 仅停用 %lld 个模型"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上限 %@ · 僅停用 %lld 個模型"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cap %@ · stops %lld models"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上限 %@ · %lld モデルのみ停止"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한도 %@ · %lld개 모델만 중지"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limit %@ · stoppt %lld Modelle"
+          }
+        }
+      }
+    },
+    "上限停用范围": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上限停用范围"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上限停用範圍"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Models stopped at cap"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上限時に停止するモデル"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한도 도달 시 중지할 모델"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei Limit gestoppte Modelle"
+          }
+        }
+      }
+    },
+    "会话仍在后台读取中，稍后重新打开可查看完整会话统计。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会话仍在后台读取中，稍后重新打开可查看完整会话统计。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作階段仍在背景讀取中，稍後重新開啟可查看完整工作階段統計。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessions are still being read in the background. Reopen later for full session stats."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "セッションをバックグラウンドで読み込み中です。後で開き直すと完全な統計が表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "세션을 백그라운드에서 읽는 중입니다. 나중에 다시 열면 전체 세션 통계를 볼 수 있습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sitzungen werden noch im Hintergrund gelesen. Später erneut öffnen für vollständige Statistiken."
+          }
+        }
+      }
+    },
+    "停用全部模型（默认）": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停用全部模型（默认）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停用全部模型（預設）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All models (default)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのモデル（既定）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모든 모델(기본값)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Modelle (Standard)"
+          }
+        }
+      }
+    },
+    "免脱敏项目": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免脱敏项目"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免脫敏專案"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projects not masked"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マスクしないプロジェクト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마스킹 제외 프로젝트"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht maskierte Projekte"
+          }
+        }
+      }
+    },
+    "动态": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "动态"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動態"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dynamic"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動的"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "동적"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dynamisch"
+          }
+        }
+      }
+    },
+    "动态路由：按任务难度、实时速度、健康度、额度节奏与缓存自动挑选最佳档位和模型。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "动态路由：按任务难度、实时速度、健康度、额度节奏与缓存自动挑选最佳档位和模型。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動態路由：依任務難度、即時速度、健康度、額度節奏與快取自動挑選最佳檔位與模型。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dynamic routing: picks the best tier and model for each turn based on difficulty, live speed, health, quota pace, and prompt cache."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動的ルーティング：難易度・最新速度・健全性・クォータペース・キャッシュから最適なティアとモデルを自動選択します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "동적 라우팅: 난이도, 실시간 속도, 상태, 할당량 페이스, 캐시를 기준으로 최적의 티어와 모델을 자동 선택합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dynamisches Routing: wählt Stufe und Modell je Turn nach Schwierigkeit, Live-Geschwindigkeit, Zustand, Kontingenttempo und Cache."
+          }
+        }
+      }
+    },
+    "即使全局脱敏已开启，来自这些项目目录及其子目录的请求也会按原文发送给模型厂商。目录须为服务器本机的绝对路径。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "即使全局脱敏已开启，来自这些项目目录及其子目录的请求也会按原文发送给模型厂商。目录须为服务器本机的绝对路径。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "即使全域脫敏已開啟，來自這些專案目錄及其子目錄的請求也會按原文發送給模型廠商。目錄須為伺服器本機的絕對路徑。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Even when global masking is on, requests from these folders and their subfolders are sent unmasked. Paths must be absolute on the server."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全体マスキングが有効でも、これらのフォルダと配下からのリクエストは原文のまま送信されます。サーバー上の絶対パスを指定してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전역 마스킹이 켜져 있어도 이 폴더와 하위 폴더의 요청은 원문 그대로 전송됩니다. 서버의 절대 경로여야 합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch bei aktivierter globaler Maskierung werden Anfragen aus diesen Ordnern und Unterordnern unmaskiert gesendet. Absolute Pfade auf dem Server erforderlich."
+          }
+        }
+      }
+    },
+    "已豁免目录": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已豁免目录"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已豁免目錄"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unmasked folders"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "除外フォルダ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제외된 폴더"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ausgenommene Ordner"
+          }
+        }
+      }
+    },
+    "开启后，当该窗口的用量超过当前已释放比例时暂时跳过此账号；超过 1 天的长周期窗口按天释放额度。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启后，当该窗口的用量超过当前已释放比例时暂时跳过此账号；超过 1 天的长周期窗口按天释放额度。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟後，當該視窗的用量超過目前已釋放比例時暫時跳過此帳號；超過 1 天的長週期視窗按天釋放額度。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When on, pauses this account while usage exceeds the share freed so far. Windows longer than a day free quota by the day."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オンにすると、使用量が現時点で解放された割合を超えている間このアカウントを一時スキップします。1日超のウィンドウは日単位で解放されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "켜면 사용량이 현재까지 해제된 비율을 초과하는 동안 이 계정을 건너뜁니다. 1일을 넘는 긴 기간 창은 일 단위로 한도가 해제됩니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausiert dieses Konto, solange die Nutzung den bisher freigegebenen Anteil übersteigt. Fenster länger als ein Tag geben ihr Kontingent tageweise frei."
+          }
+        }
+      }
+    },
+    "开启时原样透传原生 WebSearch/web_search；关闭时改由 magpie 搜索（内置支持厂商除外）": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启时原样透传原生 WebSearch/web_search；关闭时改由 magpie 搜索（内置支持厂商除外）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟時原樣透傳原生 WebSearch/web_search；關閉時改由 magpie 搜尋（內建支援廠商除外）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On: forwards native WebSearch/web_search as sent. Off: routes through magpie search, except for vendors known to search natively."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オン：ネイティブの WebSearch/web_search をそのまま転送。オフ：magpie の検索経由（ネイティブ対応ベンダーを除く）。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "켜짐: 기본 WebSearch/web_search를 그대로 전달합니다. 꺼짐: 기본 검색 지원 공급자를 제외하고 magpie 검색을 사용합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein: leitet natives WebSearch/web_search unverändert weiter. Aus: nutzt die magpie-Suche (außer bei nativ unterstützten Anbietern)."
+          }
+        }
+      }
+    },
+    "开启时请求按原文发送给该厂商；关闭时遵循「隐私与安全」脱敏策略": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启时请求按原文发送给该厂商；关闭时遵循「隐私与安全」脱敏策略"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟時請求按原文發送給該廠商；關閉時遵循「隱私與安全」脫敏策略"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On: sends requests to this vendor unmasked. Off: masks them per Privacy & Security settings."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オン：このベンダーへリクエストを原文のまま送信。オフ：「プライバシーとセキュリティ」の設定に従ってマスクします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "켜짐: 이 공급자에게 요청을 원문 그대로 전송합니다. 꺼짐: 개인정보 및 보안 설정에 따라 마스킹합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein: sendet Anfragen unmaskiert an diesen Anbieter. Aus: maskiert gemäß Datenschutz & Sicherheit."
+          }
+        }
+      }
+    },
+    "当前上限 %@ · 仅停用 %lld 个模型": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前上限 %@ · 仅停用 %lld 个模型"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前上限 %@ · 僅停用 %lld 個模型"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current cap %@ · stops %lld models"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在の上限 %@ · %lld モデルのみ停止"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "현재 한도 %@ · %lld개 모델만 중지"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktuelles Limit %@ · stoppt %lld Modelle"
+          }
+        }
+      }
+    },
+    "暂无免脱敏项目目录": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无免脱敏项目目录"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暫無免脫敏專案目錄"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No unmasked project folders"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マスク除外フォルダはありません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마스킹 제외 프로젝트 폴더가 없습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine nicht maskierten Projektordner"
+          }
+        }
+      }
+    },
+    "暂未读取": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂未读取"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暫未讀取"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not read yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未取得"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 읽지 않음"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch nicht gelesen"
+          }
+        }
+      }
+    },
+    "服务器项目完整路径，如 ~/code/app": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务器项目完整路径，如 ~/code/app"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "伺服器專案完整路徑，如 ~/code/app"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full server folder path, e.g. ~/code/app"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバー上のフルパス（例: ~/code/app）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "서버의 전체 폴더 경로(예: ~/code/app)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vollständiger Server-Ordnerpfad, z. B. ~/code/app"
+          }
+        }
+      }
+    },
+    "未勾选时用量上限或节奏限制会停用全部模型；勾选后仅停用所选模型，其他模型继续使用此账号。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未勾选时用量上限或节奏限制会停用全部模型；勾选后仅停用所选模型，其他模型继续使用此账号。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未勾選時用量上限或節奏限制會停用全部模型；勾選後僅停用所選模型，其他模型繼續使用此帳號。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When none are selected, caps and Keep pace pause every model. Selecting models pauses only those, letting others keep using this account."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未選択の場合、上限やペース制限は全モデルを停止します。選択すると対象モデルのみ停止し、他はこのアカウントを利用し続けます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택하지 않으면 한도 및 페이스 제한이 모든 모델을 중지합니다. 모델을 선택하면 해당 모델만 중지하고 나머지는 계속 사용합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne Auswahl pausieren Limits und Tempo alle Modelle. Ausgewählte Modelle werden allein gestoppt, andere nutzen dieses Konto weiter."
+          }
+        }
+      }
+    },
+    "未脱敏 · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未脱敏 · %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未脫敏 · %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unmasked · %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未マスク · %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미마스킹 · %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unmaskiert · %@"
+          }
+        }
+      }
+    },
+    "本地模型未读完时暂扣请求": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地模型未读完时暂扣请求"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地模型未讀完時暫扣請求"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold requests the local model hasn't finished reading"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカルモデルの読み取り未完了時にリクエストを保留"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로컬 모델이 다 읽지 못한 요청 보류"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anfragen zurückhalten, bis das lokale Modell fertig gelesen hat"
+          }
+        }
+      }
+    },
+    "模型尚未就绪或超时时拦截请求，而非仅依赖规则放行": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型尚未就绪或超时时拦截请求，而非仅依赖规则放行"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型尚未就緒或逾時時攔截請求，而非僅依賴規則放行"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holds requests back when the local model isn't ready or times out instead of falling back to rules alone"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカルモデルが未準備またはタイムアウトした場合、ルールのみで通過させずにリクエストを保留します"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로컬 모델이 준비되지 않았거나 시간 초과 시 규칙만으로 통과시키지 않고 요청을 보류합니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hält Anfragen zurück, wenn das lokale Modell nicht bereit ist oder das Zeitlimit erreicht, statt nur nach Regeln durchzulassen"
+          }
+        }
+      }
+    },
+    "添加免脱敏目录": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加免脱敏目录"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新增免脫敏目錄"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add unmasked folder"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "除外フォルダを追加"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제외 폴더 추가"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unmaskierten Ordner hinzufügen"
+          }
+        }
+      }
+    },
+    "白名单目录内的请求按原文发送给厂商": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "白名单目录内的请求按原文发送给厂商"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "白名單目錄內的請求按原文發送給廠商"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vendors receive requests from these projects as written"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "指定したプロジェクトのリクエストは原文のままベンダーへ送信されます"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "허용된 디렉터리의 요청은 원문 그대로 공급자에 전송됩니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anbieter erhalten Anfragen aus diesen Projekten unverändert"
+          }
+        }
+      }
+    },
+    "自动收入 Agent 指令改动": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动收入 Agent 指令改动"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動收入 Agent 指令改動"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-take agents' instruction edits"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントの指示変更を自動で取り込む"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트 지침 수정 자동 반영"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anweisungsänderungen automatisch übernehmen"
+          }
+        }
+      }
+    },
+    "部分记录未能读取，统计结果可能不完整。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分记录未能读取，统计结果可能不完整。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分記錄未能讀取，統計結果可能不完整。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some records could not be read; totals may be incomplete."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一部の記録を読み取れなかったため、集計が不完全な可能性があります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일부 기록을 읽지 못해 통계가 불완전할 수 있습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einige Einträge konnten nicht gelesen werden; die Ergebnisse sind möglicherweise unvollständig."
+          }
+        }
+      }
+    },
+    "高级": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高级"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "進階"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Advanced"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詳細設定"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "고급"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erweitert"
+          }
+        }
+      }
+    },
+    "ChatGPT Skydive 额度与按模型停用上限": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ChatGPT Skydive 额度与按模型停用上限"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ChatGPT Skydive 額度與依模型停用上限"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ChatGPT Skydive Allowance & Model-Scoped Caps"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ChatGPT Skydive 枠とモデル限定の上限"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ChatGPT Skydive 한도 및 모델별 한도 중지"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ChatGPT-Skydive-Kontingent & modellbezogene Limits"
+          }
+        }
+      }
+    },
+    "同步上游 yetone/magpie v0.1.8186–v0.1.8242（57 个正式 Release，104 个提交）：用量与供应商账号页接入 ChatGPT 独立的 Skydive 额度（GET /api/usage/skydive）；账号用量上限与 Keep pace 支持仅停用勾选模型（accountCapModels / capSome），并兼容多日窗口 paceFree。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步上游 yetone/magpie v0.1.8186–v0.1.8242（57 个正式 Release，104 个提交）：用量与供应商账号页接入 ChatGPT 独立的 Skydive 额度（GET /api/usage/skydive）；账号用量上限与 Keep pace 支持仅停用勾选模型（accountCapModels / capSome），并兼容多日窗口 paceFree。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步上游 yetone/magpie v0.1.8186–v0.1.8242（57 個正式 Release，104 個提交）：用量與供應商帳號頁接入 ChatGPT 獨立的 Skydive 額度（GET /api/usage/skydive）；帳號用量上限與 Keep pace 支援僅停用勾選模型（accountCapModels / capSome），並相容多日視窗 paceFree。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synced with upstream yetone/magpie v0.1.8186–v0.1.8242 (57 releases, 104 commits): displays ChatGPT Skydive allowances on Usage and Provider account rows (GET /api/usage/skydive), scopes usage caps and Keep pace to selected models (accountCapModels / capSome), and decodes multi-day paceFree fields."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上流 yetone/magpie v0.1.8186–v0.1.8242（57 リリース、104 コミット）と同期：使用量・プロバイダーアカウント行に ChatGPT の独立した Skydive 枠（GET /api/usage/skydive）を表示し、上限と Keep pace を選択モデル限定（accountCapModels / capSome）に対応、複数日ウィンドウの paceFree を互換デコードします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "업스트림 yetone/magpie v0.1.8186–v0.1.8242(57개 릴리스, 104개 커밋) 동기화: 사용량 및 제공자 계정 행에 ChatGPT Skydive 한도(GET /api/usage/skydive)를 표시하고, 사용량 한도 및 Keep pace가 선택한 모델만 중지(accountCapModels / capSome)하도록 지원하며 다일 창 paceFree를 호환합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronisiert mit yetone/magpie v0.1.8186–v0.1.8242 (57 Releases, 104 Commits): zeigt ChatGPT-Skydive-Kontingente in Nutzung und Anbieterkonten (GET /api/usage/skydive), begrenzt Limits und Keep pace auf ausgewählte Modelle (accountCapModels / capSome) und unterstützt paceFree für Mehrtagesfenster."
+          }
+        }
+      }
+    },
+    "免脱敏项目白名单与严格本地脱敏": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免脱敏项目白名单与严格本地脱敏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免脫敏專案白名單與嚴格本地脫敏"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unmasked Projects & Strict Local Masking"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マスク除外プロジェクトと厳格なローカルマスキング"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마스킹 제외 프로젝트 및 엄격한 로컬 마스킹"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht maskierte Projekte & strikte lokale Maskierung"
+          }
+        }
+      }
+    },
+    "隐私与安全新增免脱敏项目目录管理（unmaskedProjects / POST /api/settings/unmasked-projects）与本地模型未读完时暂扣请求开关（redactModelStrict），路由记录同步标记未脱敏项目（unmasked）。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐私与安全新增免脱敏项目目录管理（unmaskedProjects / POST /api/settings/unmasked-projects）与本地模型未读完时暂扣请求开关（redactModelStrict），路由记录同步标记未脱敏项目（unmasked）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隱私與安全新增免脫敏專案目錄管理（unmaskedProjects / POST /api/settings/unmasked-projects）與本地模型未讀完時暫扣請求開關（redactModelStrict），路由記錄同步標記未脫敏專案（unmasked）。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adds unmasked project folder management (unmaskedProjects / POST /api/settings/unmasked-projects) and a hold-until-read toggle for the local masking model (redactModelStrict), plus unmasked project badges on Routing."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プライバシーとセキュリティにマスク除外プロジェクト管理（unmaskedProjects / POST /api/settings/unmasked-projects）とローカルモデル未完了時の保留トグル（redactModelStrict）を追加し、ルーティングに unmasked バッジを表示します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개인정보 및 보안에 마스킹 제외 프로젝트 관리(unmaskedProjects / POST /api/settings/unmasked-projects)와 로컬 모델 미완료 시 요청 보류 토글(redactModelStrict)을 추가하고 라우팅에 unmasked 배지를 표시합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fügt die Verwaltung nicht maskierter Projektordner (unmaskedProjects / POST /api/settings/unmasked-projects), den Schalter redactModelStrict sowie unmasked-Hinweise im Routing hinzu."
+          }
+        }
+      }
+    },
+    "脱敏调用用途与网关密钥调用方外观": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "脱敏调用用途与网关密钥调用方外观"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "脫敏調用用途與閘道金鑰調用方外觀"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masking Call Purpose & Gateway Key Caller Icons"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マスキング記録の呼び出し用途とキー呼び出し元表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마스킹 호출 용도 및 게이트웨이 키 호출자 표시"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maskierungszweck & Gateway-Schlüssel-Aufrufersymbole"
+          }
+        }
+      }
+    },
+    "脱敏记录与详情页新增非对话调用用途标识（kind），并支持从 state.clients / state.callers 解析网关密钥对应的调用方名称与图标。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "脱敏记录与详情页新增非对话调用用途标识（kind），并支持从 state.clients / state.callers 解析网关密钥对应的调用方名称与图标。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "脫敏記錄與詳情頁新增非對話調用用途標識（kind），並支援從 state.clients / state.callers 解析閘道金鑰對應的調用方名稱與圖示。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adds non-chat call-purpose chips (kind) to masking records and detail sheets, and resolves caller names and icons from state.clients and state.callers."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マスキング記録と詳細シートに呼び出し用途タグ（kind）を追加し、state.clients / state.callers から呼び出し元の名前とアイコンを解決します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마스킹 기록 및 상세 시트에 호출 용도 태그(kind)를 추가하고 state.clients / state.callers에서 호출자 이름과 아이콘을 해석합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ergänzt Maskierungsprotokolle und Detailansichten um den Aufrufzweck (kind) und löst Aufrufernamen und -symbole über state.clients / state.callers auf."
+          }
+        }
+      }
+    },
+    "自动收入指令改动、年度回顾与动态路由标签": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动收入指令改动、年度回顾与动态路由标签"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動收入指令改動、年度回顧與動態路由標籤"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-Take Instruction Edits, Recap & Dynamic Routing Labels"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "指示変更の自動取り込み・年間振り返り・動的ルーティング表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지침 변경 자동 반영, 연간 회고 및 동적 라우팅 라벨"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-Übernahme von Anweisungen, Rückblick & Dynamic-Labels"
+          }
+        }
+      }
+    },
+    "资料库指令高级选项新增自动收入 Agent 改动开关（takeEdits）；年度回顾支持后台读取会话时先行展示并提示（activityPending / partial）；路由视图补齐 dynamic 策略标签与供应商开关双态说明。": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "资料库指令高级选项新增自动收入 Agent 改动开关（takeEdits）；年度回顾支持后台读取会话时先行展示并提示（activityPending / partial）；路由视图补齐 dynamic 策略标签与供应商开关双态说明。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "資料庫指令進階選項新增自動收入 Agent 改動開關（takeEdits）；年度回顧支援背景讀取工作階段時先行展示並提示（activityPending / partial）；路由檢視補齊 dynamic 策略標籤與供應商開關雙態說明。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adds the takeEdits toggle under Library › Instructions › Advanced, surfaces activityPending / partial banners in Year in Review, adds dynamic routing labels, and clarifies on/off subtitles for provider toggles."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブラリの指示詳細設定に takeEdits トグルを追加し、年間振り返りで activityPending / partial バナーを表示、ルーティング画面に dynamic ラベルとプロバイダートグルのオン/オフ説明を補完しました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "라이브러리 지침 고급 설정에 takeEdits 토글을 추가하고, 연간 회고에 activityPending / partial 배너를 표시하며, 라우팅 화면의 dynamic 라벨과 제공자 토글의 켜짐/꺼짐 설명을 보완했습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ergänzt den Schalter takeEdits unter Bibliothek › Anweisungen › Erweitert, zeigt activityPending / partial-Hinweise im Jahresrückblick, fügt Dynamic-Routing-Labels hinzu und präzisiert die Ein/Aus-Hinweise im Anbieter-Editor."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

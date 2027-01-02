@@ -31,6 +31,7 @@ struct SettingsModalState: Sendable {
     var showingAgentTuning = false
     var showingSecurity = false
     var showingPrivacyModel = false
+    var showingUnmaskedProjects = false
     var showingBackupImport = false
     var showingAutoBackup = false
     var showingCloudSync = false
@@ -162,7 +163,8 @@ struct SettingsPageContent: View {
                     viewModel: viewModel,
                     onUpdateBool: updateBool,
                     onOpenPrivacyModel: { modals.showingPrivacyModel = true },
-                    onOpenImageReader: { modals.showingImageReader = true }
+                    onOpenImageReader: { modals.showingImageReader = true },
+                    onOpenUnmaskedProjects: { modals.showingUnmaskedProjects = true }
                 )
                 SettingsObservabilitySectionView(viewModel: viewModel)
                 SettingsBackupSectionView(
@@ -415,6 +417,9 @@ private struct SettingsExtendedSheetsModifier: ViewModifier {
             }
             .sheet(isPresented: $modals.showingPrivacyModel) {
                 SettingsPrivacyModelSheet(viewModel: viewModel)
+            }
+            .sheet(isPresented: $modals.showingUnmaskedProjects) {
+                SettingsUnmaskedProjectsSheet(viewModel: viewModel)
             }
             .sheet(isPresented: $modals.showingBackupImport) {
                 SettingsBackupImportSheet(viewModel: viewModel)
@@ -1371,6 +1376,7 @@ private struct SettingsPrivacySectionView: View {
     let onUpdateBool: @MainActor @Sendable (String, Bool) -> Void
     let onOpenPrivacyModel: () -> Void
     let onOpenImageReader: () -> Void
+    let onOpenUnmaskedProjects: () -> Void
 
     private var settings: SettingsDTO? {
         viewModel.settings ?? app.state?.settings
@@ -1408,6 +1414,14 @@ private struct SettingsPrivacySectionView: View {
                 icon: "brain.head.profile",
                 tint: MagpieTheme.purple,
                 isOn: SettingsBindings.bool(from: settings, key: "redactModel", fallback: false, onSet: onUpdateBool)
+            )
+            SettingsRowDividerView()
+            SettingsToggleRowView(
+                title: String(localized: "本地模型未读完时暂扣请求"),
+                subtitle: String(localized: "模型尚未就绪或超时时拦截请求，而非仅依赖规则放行"),
+                icon: "hand.raised.shield.fill",
+                tint: MagpieTheme.amber,
+                isOn: SettingsBindings.bool(from: settings, key: "redactModelStrict", fallback: false, onSet: onUpdateBool)
             )
             SettingsRowDividerView()
             SettingsToggleRowView(
@@ -1568,6 +1582,19 @@ private struct SettingsPrivacySectionView: View {
                 if settings?.redactModel == true {
                     MagpieStatusChip(text: String(localized: "已开启"), color: MagpieTheme.green)
                 }
+            }
+            SettingsRowDividerView()
+            SettingsNavRowView(
+                title: String(localized: "免脱敏项目"),
+                subtitle: String(localized: "白名单目录内的请求按原文发送给厂商"),
+                icon: "folder.badge.minus",
+                tint: MagpieTheme.amber,
+                action: onOpenUnmaskedProjects
+            ) {
+                let count = settings?.unmaskedProjects?.count ?? 0
+                Text(count > 0 ? String(localized: "\(count) 个目录") : String(localized: "无"))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(MagpieTheme.textMuted)
             }
         }
     }
@@ -3260,6 +3287,121 @@ struct SettingsAgentTuningSheet: View {
             }
             if ok, let updated = viewModel.settings {
                 app.syncSettings(updated)
+            }
+        }
+    }
+}
+
+// MARK: - 免脱敏项目白名单（POST /api/settings/unmasked-projects，v0.1.8229）
+
+private struct SettingsUnmaskedProjectsSheet: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    let viewModel: SettingsViewModel
+
+    @State private var folderDraft = ""
+    @State private var localError: String?
+
+    private var projects: [String] {
+        (viewModel.settings ?? app.state?.settings)?.unmaskedProjects ?? []
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    HStack(spacing: 10) {
+                        TextField(String(localized: "服务器项目完整路径，如 ~/code/app"), text: $folderDraft)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .font(.system(.subheadline, design: .monospaced))
+                        Button(String(localized: "添加")) {
+                            addProject()
+                        }
+                        .disabled(viewModel.isSaving || folderDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                } header: {
+                    Text(String(localized: "添加免脱敏目录"))
+                } footer: {
+                    Text(String(localized: "即使全局脱敏已开启，来自这些项目目录及其子目录的请求也会按原文发送给模型厂商。目录须为服务器本机的绝对路径。"))
+                }
+
+                if let error = localError ?? viewModel.errorMessage {
+                    Section {
+                        Text(error)
+                            .font(.caption)
+                            .foregroundStyle(MagpieTheme.red)
+                    }
+                }
+
+                Section {
+                    if projects.isEmpty {
+                        Text(String(localized: "暂无免脱敏项目目录"))
+                            .font(.subheadline)
+                            .foregroundStyle(MagpieTheme.textMuted)
+                    } else {
+                        ForEach(projects, id: \.self) { dir in
+                            HStack(spacing: 10) {
+                                Image(systemName: "folder.fill")
+                                    .foregroundStyle(MagpieTheme.amber)
+                                Text(dir)
+                                    .font(.system(size: 12.5, design: .monospaced))
+                                    .foregroundStyle(MagpieTheme.textPrimary)
+                                    .lineLimit(2)
+                                Spacer()
+                                Button(role: .destructive) {
+                                    removeProject(dir)
+                                } label: {
+                                    Image(systemName: "trash")
+                                        .font(.caption)
+                                }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(MagpieTheme.red)
+                                .disabled(viewModel.isSaving)
+                            }
+                        }
+                    }
+                } header: {
+                    Text(String(localized: "已豁免目录"))
+                }
+            }
+            .navigationTitle(String(localized: "免脱敏项目"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(String(localized: "完成")) { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func addProject() {
+        let dir = folderDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !dir.isEmpty, let client = app.client else { return }
+        localError = nil
+        Task {
+            let ok = await viewModel.updateUnmaskedProjects(client: client, add: dir)
+            if ok {
+                folderDraft = ""
+                if let updated = viewModel.settings {
+                    app.syncSettings(updated)
+                }
+            } else {
+                localError = viewModel.errorMessage
+            }
+        }
+    }
+
+    private func removeProject(_ dir: String) {
+        guard let client = app.client else { return }
+        localError = nil
+        Task {
+            let ok = await viewModel.updateUnmaskedProjects(client: client, remove: dir)
+            if ok, let updated = viewModel.settings {
+                app.syncSettings(updated)
+            } else if !ok {
+                localError = viewModel.errorMessage
             }
         }
     }

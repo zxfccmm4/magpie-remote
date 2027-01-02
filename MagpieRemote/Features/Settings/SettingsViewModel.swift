@@ -639,6 +639,28 @@ final class SettingsViewModel {
         }
     }
 
+    /// 增删免脱敏项目目录（`POST /api/settings/unmasked-projects`，`v0.1.8229`）。
+    func updateUnmaskedProjects(client: MagpieAPIClient, add: String? = nil, remove: String? = nil) async -> Bool {
+        isSaving = true
+        errorMessage = nil
+        defer { isSaving = false }
+        do {
+            struct Body: Encodable {
+                let add: String?
+                let remove: String?
+            }
+            let data = try await client.sendData(
+                try Endpoint.post("/api/settings/unmasked-projects", body: Body(add: add, remove: remove))
+            )
+            try applySettingsResponse(data)
+            MagpieHaptics.success()
+            return true
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
     func setCodexDaybreak(client: MagpieAPIClient, daybreak: String) async -> Bool {
         isSaving = true
         errorMessage = nil

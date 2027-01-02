@@ -4,6 +4,8 @@ import Foundation
 struct StateDTO: Codable, Sendable {
     var agents: [AgentDTO]
     var clients: [ClientDTO]?
+    /// 未知调用方的外观（含用户命名、网关密钥自定义图标与已发现应用，upstream `stateJSON.callers`，`v0.1.8203`）。
+    var callers: [ClientDTO]?
     var profiles: [ProfileDTO]?
     var catalog: String?
     var settings: SettingsDTO?
@@ -35,6 +37,7 @@ struct StateDTO: Codable, Sendable {
     init(
         agents: [AgentDTO] = [],
         clients: [ClientDTO]? = nil,
+        callers: [ClientDTO]? = nil,
         profiles: [ProfileDTO]? = nil,
         catalog: String? = nil,
         settings: SettingsDTO? = nil,
@@ -49,6 +52,7 @@ struct StateDTO: Codable, Sendable {
     ) {
         self.agents = agents
         self.clients = clients
+        self.callers = callers
         self.profiles = profiles
         self.catalog = catalog
         self.settings = settings
@@ -72,6 +76,7 @@ struct StateDTO: Codable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.agents = (try? container.decodeIfPresent([AgentDTO].self, forKey: .agents)) ?? []
         self.clients = try? container.decodeIfPresent([ClientDTO].self, forKey: .clients)
+        self.callers = try? container.decodeIfPresent([ClientDTO].self, forKey: .callers)
         self.profiles = try? container.decodeIfPresent([ProfileDTO].self, forKey: .profiles)
         self.catalog = try? container.decodeIfPresent(String.self, forKey: .catalog)
         self.settings = try? container.decodeIfPresent(SettingsDTO.self, forKey: .settings)

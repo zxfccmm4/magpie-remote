@@ -78,6 +78,18 @@ struct UsageView: View {
         "\(viewModel.tab.rawValue)|\(viewModel.period)"
     }
 
+    private var codexQuotaUsers: [String] {
+        guard app.state?.settings?.skydive == true else { return [] }
+        return viewModel.quotas
+            .filter { $0.provider == "codex" }
+            .compactMap { $0.user?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
+
+    private var skydiveTaskKey: String {
+        "\(app.state?.settings?.skydive == true)|\(codexQuotaUsers.sorted().joined(separator: ","))"
+    }
+
     var body: some View {
         MagpieNavigationContainer {
             ScrollView {
@@ -301,6 +313,18 @@ struct UsageView: View {
                 } else {
                     viewModel.stopTraffic()
                 }
+            }
+            .task(id: skydiveTaskKey) {
+                guard let client = app.client, app.state?.settings?.skydive == true else {
+                    viewModel.skydiveUsages = [:]
+                    return
+                }
+                let users = codexQuotaUsers
+                guard !users.isEmpty else {
+                    viewModel.skydiveUsages = [:]
+                    return
+                }
+                await viewModel.loadSkydiveUsages(client: client, users: users)
             }
             .onDisappear {
                 viewModel.stopTraffic()
@@ -895,6 +919,14 @@ struct UsageView: View {
                 }
             }
 
+            if quota.provider == "codex",
+               app.state?.settings?.skydive == true,
+               let user = quota.user?.lowercased(),
+               let sky = viewModel.skydiveUsages[user],
+               (!sky.windows.isEmpty || sky.unknown == true) {
+                skydiveQuotaRow(sky, showLeft: app.state?.settings?.quotaLeft == true)
+            }
+
             if let actions = quota.actions, !actions.isEmpty {
                 HStack(spacing: 6) {
                     ForEach(actions) { action in
@@ -926,6 +958,45 @@ struct UsageView: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .stroke(MagpieTheme.borderSubtle, lineWidth: 0.8)
         )
+    }
+
+    private func skydiveQuotaRow(_ sky: SkydiveUsageDTO, showLeft: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Divider().background(MagpieTheme.borderSubtle)
+            HStack(spacing: 6) {
+                Text("Skydive")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(MagpieTheme.cyan)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1.5)
+                    .background(MagpieTheme.cyan.opacity(0.12), in: Capsule())
+
+                if sky.windows.isEmpty {
+                    Text(String(localized: "暂未读取"))
+                        .font(.system(size: 9))
+                        .foregroundStyle(MagpieTheme.textMuted)
+                } else {
+                    ForEach(sky.windows) { win in
+                        let pctText: String = {
+                            guard let used = win.percentUsed else { return "—" }
+                            let shown = showLeft ? (100 - used) : used
+                            return String(format: "%.0f%%", shown)
+                        }()
+                        HStack(spacing: 2) {
+                            Text(win.name)
+                                .foregroundStyle(MagpieTheme.textMuted)
+                            Text(pctText)
+                                .fontWeight(.semibold)
+                                .monospacedDigit()
+                                .foregroundStyle((win.percentUsed ?? 0) > 80 ? MagpieTheme.amber : MagpieTheme.textPrimary)
+                        }
+                        .font(.system(size: 9))
+                        .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }
     }
 
     // MARK: - 4大核心指标看板 (Metrics Grid)

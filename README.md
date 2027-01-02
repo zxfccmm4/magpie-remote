@@ -34,6 +34,15 @@
 - **Smooth and responsive** — `@Observable` unidirectional data flow with layered rendering; long lists stay stable at 120Hz ProMotion.
 - **Secure and clean** — zero third-party dependencies; Web Keys and passwords live in the system Keychain, and networking uses native `URLSession`.
 
+## v0.7.8 Highlights
+
+Synced with upstream [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.8186` → `v0.1.8242`** (from `v0.1.8185`, 57 official releases, 104 commits):
+
+- **ChatGPT Skydive Allowance & Scoped Account Caps** — Adds `SkydiveUsageDTO` / `SkydiveWindowDTO` (`GET /api/usage/skydive`) on Codex quota cards and provider login rows when Skydive is enabled, adds `ProviderDTO.accountCapModels` and `GatewayWeighedDTO.capSome` with per-model cap selection in `ProviderAccountSettingsSheet` (`POST /api/provider/accountcap`), and adds `QuotaWindowDTO.aheadUntil` / `paceFree` for daily-paced multi-day windows.
+- **Unmasked Projects & Strict Local Masking** — Adds `SettingsDTO.unmaskedProjects`, `POST /api/settings/unmasked-projects`, and a **Projects not masked** manager sheet in Privacy & Security; adds `GatewayRouteDTO.unmasked` badges on Routing; adds `SettingsDTO.redactModelStrict` toggle to hold requests when the local masking model has not finished reading.
+- **Masking Call Purpose & Caller Appearances** — Adds `MaskingRecordDTO.kind` with localized call-purpose chips on masking rows and detail sheets, and adds `StateDTO.callers` so `MaskingViewModel` resolves gateway-key caller names and icons.
+- **Library Auto-Take, Recap Pending & Routing Polish** — Adds `LibraryInstructionsDTO.takeEdits` toggle under Library › Instructions › Advanced (`POST /api/library/instructions/save`), surfaces `UsageRecapDTO.activityPending` / `partial` banners, adds `dynamic` labels to Routing views, and clarifies on/off subtitles for provider Web Search and Send Unmasked toggles.
+
 ## v0.7.5 Highlights
 
 Synced with upstream [yetone/magpie](https://github.com/yetone/magpie) **`v0.1.8045` → `v0.1.8185`** (from `v0.1.8044`, 141 official releases, 303 commits):

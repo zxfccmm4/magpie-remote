@@ -392,6 +392,8 @@ struct ProviderDTO: Codable, Sendable, Identifiable, Hashable {
     var accountWindowCaps: [String: [String: Double]]?
     var accountWindowAmounts: [String: [String: Double]]?
     var accountWindowPaces: [String: [String: Bool]]?
+    /// 账号或密钥用量上限仅停用的指定模型列表（空表示停用全部模型，`provider.AccountCapModels`，`v0.1.8219`）。
+    var accountCapModels: [String: [String]]?
     var accountRests: [String: [KeyRestDTO]]?
     /// 远端自指、仅本机同步、上限行为、列表拉取错误与时间。
     var keepSelf: Bool?
